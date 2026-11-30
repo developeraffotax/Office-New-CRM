@@ -4,11 +4,14 @@ node_modules/
 # Ignore Credentials Folder
 creds/
 
-# Ignore Credentials Folder
+# Ignore Migrations Folder
 migrations/
 
 # Ignore Uploads Folder
 uploads/
+
+# Ignore Secrets Folder
+secrets/
 
 # Ignore environment variables files
 .env

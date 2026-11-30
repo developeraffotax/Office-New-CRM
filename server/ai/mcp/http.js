@@ -8,7 +8,7 @@ import mongoose from "mongoose";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { bootCrm } from "./bootstrap.js";
 import { userFromHttp } from "./auth.js";
-import { createCrmMcpServer } from "./createServer.js";
+import { createCrmMcpServer, MCP_TOOL_NAMES } from "./createServer.js";
 
 function rpcError(res, status, message) {
   res.status(status).json({
@@ -22,7 +22,7 @@ const app = express();
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/health", (_req, res) => {
-  res.json({ ok: true, name: "office-crm" });
+  res.json({ ok: true, name: "office-crm", tools: MCP_TOOL_NAMES.length });
 });
 
 app.post("/mcp", async (req, res) => {
@@ -61,7 +61,7 @@ await bootCrm();
 const port = Number(process.env.MCP_PORT || 8090);
 const host = process.env.MCP_HOST || "127.0.0.1";
 const httpServer = app.listen(port, host, () => {
-  console.log(`[mcp] HTTP ready at http://${host}:${port}/mcp`);
+  console.log(`[mcp] HTTP ready at http://${host}:${port}/mcp with ${MCP_TOOL_NAMES.length} tools: ${MCP_TOOL_NAMES.join(", ")}`);
 });
 
 for (const sig of ["SIGINT", "SIGTERM"]) {

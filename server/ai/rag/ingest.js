@@ -24,17 +24,19 @@ async function extractText(filePath, filename) {
 }
 
 // Insert the new chunks first, then delete the old ones, so search never sees a gap.
-async function writeChunks({ document, product, label, text }) {
+// `header` (optional) is repeated at the top of every chunk, e.g. a title and a link, so each chunk stands on its own.
+export async function writeChunks({ document, product, label, text, header = "" }) {
   const pieces = chunkText(text);
   if (!pieces.length) throw new Error("No readable text found (scanned PDFs need OCR first).");
+  const bodies = header ? pieces.map((p) => `${header}\n\n${p}`) : pieces;
 
   // Prefixing product + file name gives each chunk context and improves retrieval.
-  const vectors = await embed(pieces.map((p) => `${product.name} | ${label}\n${p}`), "document");
+  const vectors = await embed(bodies.map((p) => `${product.name} | ${label}\n${p}`), "document");
 
   const ingestId = randomUUID();
   const roles = product.allowedRoles?.length ? product.allowedRoles : ["all"];
   await KbChunk.insertMany(
-    pieces.map((p, i) => ({
+    bodies.map((p, i) => ({
       projectId: product.projectId._id,
       productId: product._id,
       documentId: document._id,

@@ -36,7 +36,7 @@ const KbDocument = mongoose.model(
     {
       projectId: { type: Schema.Types.ObjectId, ref: "KbProject", required: true, index: true },
       productId: { type: Schema.Types.ObjectId, ref: "KbProduct", required: true, index: true },
-      kind: { type: String, enum: ["file", "description"], default: "file" },
+      kind: { type: String, enum: ["file", "description", "external"], default: "file" }, // "external": synced from outside (HR Google Docs), hidden from the KB screen
       isDataset: { type: Boolean, default: false }, // .xlsx / .csv → rows, not chunks
       filename: { type: String, required: true },
       mimeType: String,

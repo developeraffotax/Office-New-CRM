@@ -7,6 +7,7 @@ import {cleanupStaleOnline} from "../utils/cleanupStaleOnline.js";
 import { io } from "../index.js";
 import { scheduleShiftEndTimer } from "./jobs/scheduleShiftEndTimer.js";
 import { checkRunningTimers } from "./jobs/checkRunnningTimers.js";
+import { scheduleHrDocsSync } from "./jobs/syncHrDocsJob.js";
 
 
 export const setupCronJobs = () => {
@@ -49,7 +50,7 @@ export const setupCronJobs = () => {
   // });
 
 
-
+  //scheduleHrDocsSync(); // Schedule HR docs sync job (hr docs to kb chunks for ai use)
 
 
   // Run immediately once at startup

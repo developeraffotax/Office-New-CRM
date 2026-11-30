@@ -1,5 +1,6 @@
 import { buildGmailForward } from "../utils/buildGmailForward.js";
 import { getGmailClient } from "../services/gmail.service.js";
+import { saveEmailMessage } from "../utils/saveEmailMessage.js";
  
 
 // gmailAttachments.service.js
@@ -29,6 +30,11 @@ export async function forward(req, res) {
     attachments = [],          // new uploads from frontend
     originalAttachments = []   // [{ attachmentId, attachmentFileName }]
   } = req.body;
+
+
+      const userName = req.user.user.name;
+    const userId = req.user.user._id;
+
 
   try {
     const gmail = await getGmailClient(companyName);

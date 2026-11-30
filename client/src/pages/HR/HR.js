@@ -181,7 +181,14 @@ export default function HR() {
   const [enableRowOrdering, setEnableRowOrdering] = useState(true);
 
   const [departmentFilter, setDepartmentFilter] = useState("");
+  const [productFilter, setProductFilter] = useState("");   // ← add this
 
+
+  const shouldShowProductFilter =  useMemo(() => {
+
+    return departmentFilter && hrProductData?.length > 0
+  }, [departmentFilter, hrProductData]);
+    
   const [copyLoad, setCopyLoad] = useState(false);
   const currentMonthIndex = new Date().getMonth();
   const [month, setMonth] = useState(currentMonthIndex);
@@ -193,8 +200,7 @@ export default function HR() {
     { field: "position", direction: "asc" },
   ]);
 
-  console.log("COLUMN VISIBILITY", columnVisibility);
-  console.log("deparmentsData🎈🎈🎈", deparmentsData);
+ 
 
   const handleFieldToggle = (field) => {
     setSortFields((prev) => {
@@ -1293,13 +1299,13 @@ export default function HR() {
     [users, auth, taskData, deparmentsData, columnVisibility],
   );
 
-  // Clear table Filter
-  const handleClearFilters = () => {
-    table.setColumnFilters([]);
-    table.setGlobalFilter("");
-    setDepartmentFilter(""); // ← add this
-    setActive1(""); // if you want
-  };
+const handleClearFilters = () => {
+  table.setColumnFilters([]);
+  table.setGlobalFilter("");
+  setDepartmentFilter("");
+  setProductFilter("");          // ← add this
+  setActive1("");
+};;
 
   const table = useMaterialReactTable({
     columns,
@@ -1579,6 +1585,73 @@ export default function HR() {
                 </span>
               </div>
             )}
+
+
+
+
+
+                  {/* Separator */}
+      <span className="flex-none text-gray-300 select-none">|</span>
+
+      {/* ── Departments ── */}
+      {deparmentsData?.length > 0 && (
+        <div className="flex-1 min-w-0 overflow-x-auto hidden1">
+          <DragDropProvider onDragEnd={handleDepartmentOnDragEnd}>
+            <div className="flex items-center gap-2 whitespace-nowrap">
+              {/* All – not draggable */}
+              <div
+                className={`px-2.5 py-1 rounded-md cursor-pointer text-[13px] font-medium transition-colors flex-none
+                  ${
+                    !departmentFilter
+                      ? "bg-orange-500 text-white"
+                      : "bg-gray-200 text-gray-700 hover:bg-gray-300"
+                  }`}
+                onClick={() => {
+                  setDepartmentFilter("");
+                  setProductFilter("");                       // clear product filter
+                  setColumnFromOutsideTable("department", "");
+                  table.getColumn("product")?.setFilterValue("");
+                }}
+              >
+                All
+              </div>
+
+              {deparmentsData.map((dep, index) => {
+                const name = dep.departmentName;
+                const isActive = departmentFilter === name;
+
+                return (
+                  <SortableDepartment
+                    key={dep._id}
+                    id={dep._id}
+                    index={index}
+                    className={`px-2.5 py-1 rounded-md !cursor-pointer text-[13px] font-medium transition-colors flex-none
+                      ${
+                        isActive
+                          ? "bg-orange-500 text-white"
+                          : "bg-gray-200 text-gray-700 hover:bg-gray-300"
+                      }`}
+                    onClick={() => {
+                      setDepartmentFilter((prev) => {
+                        const isSame = prev === name;
+                        const newValue = isSame ? "" : name;
+
+                        setColumnFromOutsideTable("department", newValue);
+                        table.getColumn("product")?.setFilterValue("");
+                        setProductFilter("");                 // clear product filter
+
+                        return newValue;
+                      });
+                    }}
+                  >
+                    {name}
+                  </SortableDepartment>
+                );
+              })}
+            </div>
+          </DragDropProvider>
+        </div>
+      )}
           </div>
 
           {/* ---------Template Buttons */}
@@ -2045,124 +2118,123 @@ export default function HR() {
         )}
 
         {/* ----------Job_Holder Summery Filters---------- */}
-        {/* ----------Job_Holder Summery Filters---------- */}
-        {showJobHolder && isAdmin(auth?.user) && (
-          <>
-            <div className="w-full py-2 flex items-center gap-3">
-              {/* ── Users ── */}
-              <div className="flex-none max-w-[80%] overflow-x-auto hidden1">
-                <DragDropProvider onDragEnd={handleUserOnDragEnd}>
-                  <div className="flex items-center gap-3 whitespace-nowrap">
-                    {/* All – not draggable */}
-                    <div
-                      className={`py-1 rounded-tl-md w-fit rounded-tr-md px-1 cursor-pointer font-[500] text-[14px] ${
-                        active1 === "All" &&
-                        "border-b-2 text-orange-600 border-orange-600"
-                      }`}
-                      onClick={() => {
-                        setActive1("All");
-                        userName.forEach((u) =>
-                          setColumnFromOutsideTable(u, ""),
-                        );
-                      }}
-                    >
-                      All
-                    </div>
-
-                    {userName
-                      .filter((user) => getJobHolderCount(user) !== 0)
-                      .map((user, index) => (
-                        <SortableUser
-                          key={user}
-                          id={user}
-                          index={index}
-                          className={`py-1 rounded-tl-md w-fit rounded-tr-md px-1 !cursor-pointer font-[500] text-[14px] ${
-                            active1 === user &&
-                            "border-b-2 text-orange-600 border-orange-600"
-                          }`}
-                          onClick={() => {
-                            setActive1(user);
-                            userName.forEach((u) =>
-                              setColumnFromOutsideTable(u, ""),
-                            );
-                            setColumnFromOutsideTable(user, "Yes");
-                          }}
-                        >
-                          {user} ({getJobHolderCount(user)})
-                        </SortableUser>
-                      ))}
-                  </div>
-                </DragDropProvider>
-              </div>
-
-              {/* Separator */}
-              <span className="flex-none text-gray-300 select-none">|</span>
-
-              {/* ── Departments ── */}
-              {deparmentsData?.length > 0 && (
-                <div className="flex-1 min-w-0 overflow-x-auto hidden1">
-                  <DragDropProvider onDragEnd={handleDepartmentOnDragEnd}>
-                    <div className="flex items-center gap-2 whitespace-nowrap">
-                      {/* All – not draggable */}
-                      <div
-                        className={`px-2.5 py-1 rounded-md cursor-pointer text-[13px] font-medium transition-colors flex-none
-                  ${
-                    !departmentFilter
-                      ? "bg-orange-500 text-white"
-                      : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-                  }`}
-                        onClick={() => {
-                          setDepartmentFilter("");
-                          setColumnFromOutsideTable("department", "");
-                          table.getColumn("product")?.setFilterValue("");
-                        }}
-                      >
-                        All
-                      </div>
-
-                      {deparmentsData.map((dep, index) => {
-                        const name = dep.departmentName;
-                        const isActive = departmentFilter === name;
-
-                        return (
-                          <SortableDepartment
-                            key={dep._id}
-                            id={dep._id}
-                            index={index}
-                            className={`px-2.5 py-1 rounded-md !cursor-pointer text-[13px] font-medium transition-colors flex-none
-                      ${
-                        isActive
-                          ? "bg-orange-500 text-white"
-                          : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-                      }`}
-                            onClick={() => {
-                              setDepartmentFilter((prev) => {
-                                const isSame = prev === name;
-                                const newValue = isSame ? "" : name;
-
-                                setColumnFromOutsideTable(
-                                  "department",
-                                  newValue,
-                                );
-                                table.getColumn("product")?.setFilterValue("");
-
-                                return newValue;
-                              });
-                            }}
-                          >
-                            {name}
-                          </SortableDepartment>
-                        );
-                      })}
-                    </div>
-                  </DragDropProvider>
-                </div>
-              )}
+{showJobHolder && isAdmin(auth?.user) && (
+  <>
+    <div className="w-full py-2 flex items-center gap-3">
+      {/* ── Users ── */}
+      <div className="flex-none max-w-[80%] overflow-x-auto hidden1">
+        <DragDropProvider onDragEnd={handleUserOnDragEnd}>
+          <div className="flex items-center gap-3 whitespace-nowrap">
+            {/* All – not draggable */}
+            <div
+              className={`py-1 rounded-tl-md w-fit rounded-tr-md px-1 cursor-pointer font-[500] text-[14px] ${
+                active1 === "All" &&
+                "border-b-2 text-orange-600 border-orange-600"
+              }`}
+              onClick={() => {
+                setActive1("All");
+                userName.forEach((u) =>
+                  setColumnFromOutsideTable(u, ""),
+                );
+              }}
+            >
+              All
             </div>
 
-            <hr className="mb-1 bg-gray-300 w-full h-[1px]" />
-          </>
-        )}
+            {userName
+              .filter((user) => getJobHolderCount(user) !== 0)
+              .map((user, index) => (
+                <SortableUser
+                  key={user}
+                  id={user}
+                  index={index}
+                  className={`py-1 rounded-tl-md w-fit rounded-tr-md px-1 !cursor-pointer font-[500] text-[14px] ${
+                    active1 === user &&
+                    "border-b-2 text-orange-600 border-orange-600"
+                  }`}
+                  onClick={() => {
+                    setActive1(user);
+                    userName.forEach((u) =>
+                      setColumnFromOutsideTable(u, ""),
+                    );
+                    setColumnFromOutsideTable(user, "Yes");
+                  }}
+                >
+                  {user} ({getJobHolderCount(user)})
+                </SortableUser>
+              ))}
+          </div>
+        </DragDropProvider>
+      </div>
+
+
+
+      {/* Separator */}
+      {shouldShowProductFilter && (
+        <span className="flex-none text-gray-300 select-none">|</span>
+      )}
+
+      {/* ── Products ── (filtered by selected department, same logic as column) */}
+      {shouldShowProductFilter && (
+        <div className="flex-1 min-w-0 overflow-x-auto ">
+          <div className="flex items-center gap-2 whitespace-nowrap">
+            {/* All */}
+            <div
+              className={`px-2.5 py-1 rounded-md cursor-pointer text-[13px] font-medium transition-colors flex-none
+                ${
+                  !productFilter
+                    ? "bg-orange-500 text-white"
+                    : "bg-gray-200 text-gray-700 hover:bg-gray-300"
+                }`}
+              onClick={() => {
+                setProductFilter("");
+                setColumnFromOutsideTable("product", "");
+              }}
+            >
+              All
+            </div>
+
+            {(departmentFilter
+              ? hrProductData.filter((p) =>
+                  p.departments?.some(
+                    (d) => d.departmentName === departmentFilter,
+                  ),
+                )
+              : hrProductData
+            ).map((product) => {
+              const name = product.name;
+              const isActive = productFilter === name;
+
+              return (
+                <div
+                  key={product._id}
+                  className={`px-2.5 py-1 rounded-md cursor-pointer text-[13px] font-medium transition-colors flex-none
+                    ${
+                      isActive
+                        ? "bg-orange-500 text-white"
+                        : "bg-gray-200 text-gray-700 hover:bg-gray-300"
+                    }`}
+                  onClick={() => {
+                    setProductFilter((prev) => {
+                      const isSame = prev === name;
+                      const newValue = isSame ? "" : name;
+                      setColumnFromOutsideTable("product", newValue);
+                      return newValue;
+                    });
+                  }}
+                >
+                  {name}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+
+    <hr className="mb-1 bg-gray-300 w-full h-[1px]" />
+  </>
+)}
 
         {/* Update Bulk Jobs */}
         {showEdit && (

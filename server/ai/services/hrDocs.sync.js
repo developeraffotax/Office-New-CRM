@@ -1,5 +1,6 @@
 // ai/services/hrDocs.sync.js
-// Keeps the knowledge base in step with the Google Doc linked from every HR task (HR.docLink).
+// Keeps the knowledge base in step with the Google Doc linked from every HR task. The link is read from HR.productLink
+// (that is where the Google Doc link is pasted); HR.docLink is not used.
 //
 // One run:
 //   1. loads all HR tasks and the sync records from the last run,
@@ -169,7 +170,7 @@ export async function syncHrDocs({ dryRun = false, force = false, ref = null, co
   }
 
   const only = ref != null ? { hrTaskRef: ref } : {};
-  const tasks = await HR.find(only).select("hrTaskRef title department hrRole product docLink").lean();
+  const tasks = await HR.find(only).select("hrTaskRef title department hrRole product productLink").lean();
   const names = await loadNames(tasks);
   const recs = new Map((await HrDocSync.find(only).lean()).map((r) => [String(r.hrTaskId), r]));
 
@@ -199,7 +200,7 @@ export async function syncHrDocs({ dryRun = false, force = false, ref = null, co
 
   const work = [];
   for (const task of tasks) {
-    const link = String(task.docLink || "").trim();
+    const link = String(task.productLink || "").trim();
     if (!link) {
       stats.noDocLink++;
       const rec = recs.get(String(task._id));
@@ -209,7 +210,7 @@ export async function syncHrDocs({ dryRun = false, force = false, ref = null, co
     const docId = parseDocId(link);
     if (!docId) {
       stats.unsupportedLink++;
-      stats.errors.push({ ref: task.hrTaskRef, title: task.title, message: `Not a Google Doc link: ${clip(link, 80)}` });
+      stats.errors.push({ ref: task.hrTaskRef, title: task.title, message: `Product link is not a Google Doc link: ${clip(link, 80)}` });
       continue;
     }
     stats.withDocLink++;
@@ -315,10 +316,10 @@ export async function syncHrDocs({ dryRun = false, force = false, ref = null, co
 export async function previewHrDoc(ref) {
   const HR = registered("HR");
   if (!HR) throw new Error("The HR model isn't registered.");
-  const task = await HR.findOne({ hrTaskRef: ref }).select("hrTaskRef title docLink").lean();
+  const task = await HR.findOne({ hrTaskRef: ref }).select("hrTaskRef title productLink").lean();
   if (!task) throw new Error(`No HR task with number ${ref}.`);
-  const docId = parseDocId(task.docLink);
-  if (!docId) throw new Error(`HR task ${ref} has no recognisable Google Doc link.`);
+  const docId = parseDocId(task.productLink);
+  if (!docId) throw new Error(`HR task ${ref} has no recognisable Google Doc link in its product link.`);
   const { drive } = createDrive();
   const meta = await getMeta(drive, docId);
   const raw = await exportMarkdown(drive, docId);

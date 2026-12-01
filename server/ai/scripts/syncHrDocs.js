@@ -1,4 +1,5 @@
 // ai/scripts/syncHrDocs.js — refresh the knowledge base from the Google Docs linked on HR tasks.
+// The link is read from each HR task's productLink field (not docLink).
 //
 //   node ai/scripts/syncHrDocs.js                 check every HR task, re-index only the docs that changed
 //   node ai/scripts/syncHrDocs.js --dry-run       report what would change (no downloads, no writes)

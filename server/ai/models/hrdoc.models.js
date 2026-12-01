@@ -10,7 +10,7 @@ const HrDocSync = mongoose.model(
     {
       hrTaskId: { type: Schema.Types.ObjectId, required: true, unique: true }, // HR._id
       hrTaskRef: { type: Number, index: true }, // HR.hrTaskRef, for humans
-      docId: String, // Google file id taken from HR.docLink
+      docId: String, // Google file id taken from HR.productLink
       documentId: { type: Schema.Types.ObjectId }, // KbDocument that owns the chunks
       modifiedTime: String, // Drive modifiedTime at the last successful index
       textHash: String, // sha256 of the cleaned doc text

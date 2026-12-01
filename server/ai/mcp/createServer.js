@@ -20,7 +20,7 @@ const INSTRUCTIONS = `Company CRM tools for an admin.${READ_ONLY ? " Everything 
 
 People and CRM data: call find_user to turn a person's name into a userId before any tool that takes one. Tasks, jobs (the client records), leads and tickets each have a get_*_stats tool for "how many" and a list_* tool for "which ones". "as" means assignee (the job holder) unless the question is about the team lead: then use lead, or either.
 
-HR: HR tasks (the HR task library, each with a Notion link and a Google Doc) are separate from tasks. Use list_hr_tasks and get_hr_task_stats. "as" does not apply to them.
+HR: HR tasks (the HR task library, each with a link to a Google Doc) are separate from tasks. Use list_hr_tasks and get_hr_task_stats. "as" does not apply to them.
 
 Knowledge base (RAG): search_knowledge finds passages in company documents, policies and the text of the Google Docs linked from HR tasks. list_knowledge_sources shows what is indexed, so you can narrow a search with a productId or projectId. When you use a passage, name its "source"; the numbers n only count within one call.
 

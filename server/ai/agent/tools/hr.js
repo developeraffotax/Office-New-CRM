@@ -3,7 +3,8 @@
 //
 // HR model, as I read it:
 //   HR { title, hrTaskRef, department → departments, hrRole → hrRole, product → hrProduct, category, software,
-//        description, productLink (Notion), docLink (Google Doc), position, users:[{ user → Users, status }] }
+//        description, productLink (the Google Doc link), position, users:[{ user → Users, status }] }
+//   The Google Doc link is stored in productLink; docLink is not used. In the tools below "doc link" means productLink.
 //
 // HR tasks are assigned through HR.users[] (ObjectId refs), not jobHolder / leadUser, so the `as` option of the CRM tools
 // does not apply here. Model names / name fields live in CONFIG (shared.js): hr, hrProduct, hrRole, department.
@@ -86,8 +87,7 @@ function shapeHr(t, names, personId) {
     category: t.category || null,
     software: t.software || null,
     description: clip(t.description || "", 300) || null,
-    notionLink: t.productLink || null,
-    docLink: t.docLink || null,
+    docLink: t.productLink || null, // the Google Doc link (stored in productLink)
     assignedUsers: (t.users || []).length,
     userStatusCounts: tally,
     ...(personId ? { personStatus: mine?.status ?? null } : {}),
@@ -100,7 +100,7 @@ export const hrTools = [
   {
     name: "list_hr_tasks",
     description:
-      "List HR tasks (the HR task library: title, department, role, product, software, description, Notion link and Google Doc link). " +
+      "List HR tasks (the HR task library: title, department, role, product, software, description and Google Doc link). " +
       "Filter by department / role / product name, words in the title / software / category, whether it has a doc link, or a person it is assigned to. " +
       "Pass ref to open one task by its HR task number (also lists who it is assigned to and their status). " +
       "This returns the task record and its links, not the text inside the Google Doc; use search_knowledge for what a doc says.",
@@ -134,7 +134,7 @@ export const hrTools = [
         roleIds && { hrRole: { $in: roleIds } },
         productIds && { product: { $in: productIds } },
         words,
-        typeof input.hasDocLink === "boolean" && { docLink: input.hasDocLink ? { $nin: ["", null] } : { $in: ["", null] } },
+        typeof input.hasDocLink === "boolean" && { productLink: input.hasDocLink ? { $nin: ["", null] } : { $in: ["", null] } },
         range(dateField, input)
       );
       const [rows, total] = await Promise.all([
@@ -173,7 +173,7 @@ export const hrTools = [
       const q = and(person && hasPersonFilter(person), departmentIds && { department: { $in: departmentIds } });
       const [total, withDocLink, byDepartment, byProduct, byRole, byCategory, personStatus] = await Promise.all([
         HR.countDocuments(q),
-        HR.countDocuments(and(q, { docLink: { $nin: ["", null] } })),
+        HR.countDocuments(and(q, { productLink: { $nin: ["", null] } })),
         groupNamed(HR, q, "department", "department"),
         groupNamed(HR, q, "product", "hrProduct"),
         groupNamed(HR, q, "hrRole", "hrRole"),

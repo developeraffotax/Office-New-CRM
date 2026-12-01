@@ -36,7 +36,7 @@ export const CONFIG = {
   // HR tasks. `users` is selected so the tools can count / look up per-person statuses; it is never returned raw.
   hr: {
     model: ["HR"],
-    select: "hrTaskRef title department hrRole product category software description productLink docLink position users createdAt updatedAt",
+    select: "hrTaskRef title department hrRole product category software description productLink position users createdAt updatedAt",
   },
   hrProduct: { model: ["hrProduct"], nameField: "name" },
   hrRole: { model: ["hrRole"], nameField: "roleName" },

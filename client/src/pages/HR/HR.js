@@ -252,23 +252,27 @@ export default function HR() {
     };
   }, []);
 
-  useEffect(() => {
-    if (userName && userName.length > 0) {
-      const savedVisibility = JSON.parse(
-        localStorage.getItem("visibileHrColumn"),
-      );
+useEffect(() => {
+  if (!userName?.length) return;
 
-      if (savedVisibility) {
-        setColumnVisibility(savedVisibility);
-      } else {
-        const usersColumns = userName.reduce((acc, col) => {
-          acc[col] = true;
-          return acc;
-        }, {});
-        setColumnVisibility({ ...initialColumnVisibility, ...usersColumns });
-      }
-    }
-  }, [userName]);
+  const saved =
+    JSON.parse(localStorage.getItem("visibileHrColumn")) || {};
+
+  const defaults = {
+    ...initialColumnVisibility,
+    ...Object.fromEntries(userName.map((name) => [name, true])),
+  };
+
+  // Keys come from the current users, values from the saved preference
+  setColumnVisibility(
+    Object.fromEntries(
+      Object.entries(defaults).map(([key, visible]) => [
+        key,
+        saved[key] ?? visible,
+      ]),
+    ),
+  );
+}, [userName]);
 
   const toggleColumnVisibility = (column) => {
     const updatedVisibility = {
@@ -366,13 +370,18 @@ export default function HR() {
     }
   };
 
-  // ----------Fetch All Roles-------->
   const fetchAllHrProducts = async () => {
     try {
       const { data } = await axios.get(
         `${process.env.REACT_APP_API_URL}/api/v1/hrProduct/all`,
       );
-      setHrProductData(data.products);
+      const savedOrder = JSON.parse(
+        localStorage.getItem("hr_productsOrder") || "null",
+      );
+      // Works for any list with _id, so it's reused for products
+      setHrProductData(
+        mergeDepartmentsWithSavedOrder(data.products, savedOrder),
+      );
     } catch (error) {
       console.log(error);
     }
@@ -1296,7 +1305,7 @@ export default function HR() {
       },
     ],
     // eslint-disable-next-line
-    [users, auth, taskData, deparmentsData, columnVisibility],
+   [userName, users, auth, taskData, deparmentsData, hrRoleData, hrProductData, columnVisibility],
   );
 
 const handleClearFilters = () => {
@@ -1506,6 +1515,59 @@ const handleClearFilters = () => {
       return newOrder;
     });
   };
+
+
+
+
+
+
+
+
+
+
+
+
+
+    // ---------- Products drag end ----------
+  const visibleProducts = hrProductData.filter((p) =>
+    p.departments?.some((d) => d.departmentName === departmentFilter),
+  );
+
+  const handleProductOnDragEnd = (event) => {
+    if (event.canceled) return;
+
+    const visibleIds = visibleProducts.map((p) => p._id);
+    const newVisibleIds = move(visibleIds, event);
+
+    setHrProductData((items) => {
+      const byId = new Map(items.map((p) => [p._id, p]));
+      const visible = new Set(visibleIds);
+      let next = 0;
+
+      // Visible products take their new order, hidden ones keep their slots
+      const newOrder = items.map((p) =>
+        visible.has(p._id) ? byId.get(newVisibleIds[next++]) : p,
+      );
+
+      localStorage.setItem(
+        "hr_productsOrder",
+        JSON.stringify(newOrder.map((p) => p._id)),
+      );
+      return newOrder;
+    });
+  };
+
+
+
+
+
+
+
+
+
+
+
+
 
   // --------------Job_Holder Length---------->
 
@@ -2175,59 +2237,54 @@ const handleClearFilters = () => {
       )}
 
       {/* ── Products ── (filtered by selected department, same logic as column) */}
+            {/* ── Products ── (filtered by selected department) */}
       {shouldShowProductFilter && (
-        <div className="flex-1 min-w-0 overflow-x-auto ">
-          <div className="flex items-center gap-2 whitespace-nowrap">
-            {/* All */}
-            <div
-              className={`px-2.5 py-1 rounded-md cursor-pointer text-[13px] font-medium transition-colors flex-none
-                ${
-                  !productFilter
-                    ? "bg-orange-500 text-white"
-                    : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-                }`}
-              onClick={() => {
-                setProductFilter("");
-                setColumnFromOutsideTable("product", "");
-              }}
-            >
-              All
-            </div>
+        <div className="flex-1 min-w-0 overflow-x-auto">
+          <DragDropProvider onDragEnd={handleProductOnDragEnd}>
+            <div className="flex items-center gap-2 whitespace-nowrap">
+              {/* All – not draggable */}
+              <div
+                className={`px-2.5 py-1 rounded-md cursor-pointer text-[13px] font-medium transition-colors flex-none
+                  ${
+                    !productFilter
+                      ? "bg-orange-500 text-white"
+                      : "bg-gray-200 text-gray-700 hover:bg-gray-300"
+                  }`}
+                onClick={() => {
+                  setProductFilter("");
+                  setColumnFromOutsideTable("product", "");
+                }}
+              >
+                All
+              </div>
 
-            {(departmentFilter
-              ? hrProductData.filter((p) =>
-                  p.departments?.some(
-                    (d) => d.departmentName === departmentFilter,
-                  ),
-                )
-              : hrProductData
-            ).map((product) => {
-              const name = product.name;
-              const isActive = productFilter === name;
+              {visibleProducts.map((product, index) => {
+                const name = product.name;
+                const isActive = productFilter === name;
 
-              return (
-                <div
-                  key={product._id}
-                  className={`px-2.5 py-1 rounded-md cursor-pointer text-[13px] font-medium transition-colors flex-none
-                    ${
-                      isActive
-                        ? "bg-orange-500 text-white"
-                        : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-                    }`}
-                  onClick={() => {
-                    setProductFilter((prev) => {
-                      const isSame = prev === name;
-                      const newValue = isSame ? "" : name;
+                return (
+                  <SortableDepartment
+                    key={product._id}
+                    id={product._id}
+                    index={index}
+                    className={`px-2.5 py-1 rounded-md !cursor-pointer text-[13px] font-medium transition-colors flex-none
+                      ${
+                        isActive
+                          ? "bg-orange-500 text-white"
+                          : "bg-gray-200 text-gray-700 hover:bg-gray-300"
+                      }`}
+                    onClick={() => {
+                      const newValue = isActive ? "" : name;
+                      setProductFilter(newValue);
                       setColumnFromOutsideTable("product", newValue);
-                      return newValue;
-                    });
-                  }}
-                >
-                  {name}
-                </div>
-              );
-            })}
-          </div>
+                    }}
+                  >
+                    {name}
+                  </SortableDepartment>
+                );
+              })}
+            </div>
+          </DragDropProvider>
         </div>
       )}
     </div>

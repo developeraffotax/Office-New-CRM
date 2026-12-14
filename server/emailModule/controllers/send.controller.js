@@ -4,6 +4,7 @@ import { saveEmailMessage } from "../utils/saveEmailMessage.js";
 import { updateTicketAfterEmail } from "../utils/buildGmailReply.js";
 import { buildGmailSend } from "../utils/buildGmailSend.js";
 import { saveEmailThread } from "../utils/saveEmailThread.js";
+import { logThreadEvent } from "../services/threadActivity.service.js";
 
 export async function sendEmail(req, res) {
   try {
@@ -19,7 +20,7 @@ export async function sendEmail(req, res) {
       html,
 
       attachments,
-       
+
       jobHolder,
     } = req.body;
 
@@ -52,7 +53,6 @@ export async function sendEmail(req, res) {
       subject,
       html,
       attachments,
- 
     });
 
     // Send email - no threadId, this starts a new thread
@@ -70,20 +70,24 @@ export async function sendEmail(req, res) {
       userName,
       companyName,
       sentFrom: "CRM-Inbox",
-      interactionType: "initial"
-
+      interactionType: "initial",
     });
 
-
-        // Save message reference
+    // Save thread reference
     await saveEmailThread({
       threadId: response?.data?.threadId,
       userId,
       companyName,
-
     });
 
- 
+    // Must run after saveEmailThread, the EmailThread has to exist
+    await logThreadEvent({
+      threadId: response?.data?.threadId,
+      companyName,
+      action: "thread_created",
+      performedBy: userId,
+      metadata: { gmailMessageId: response?.data?.id, to, subject },
+    });
 
     res.status(200).json({
       success: true,
@@ -93,7 +97,6 @@ export async function sendEmail(req, res) {
         threadId: response?.data?.threadId,
       },
     });
-
   } catch (error) {
     console.error("Send Mail Controller Error:", error);
 

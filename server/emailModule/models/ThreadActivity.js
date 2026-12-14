@@ -15,18 +15,23 @@ const ThreadActivitySchema = new mongoose.Schema(
       enum: [
         "thread_created",
         "thread_deleted",
+        "thread_replied",
+        "thread_forwarded",
+        "thread_read",
+        "thread_unread",
+        "thread_starred",
+        "thread_unstarred",
 
         "category_changed",
         "user_changed",
         "status_changed",
-       
+        "lead_changed",
+        "ticket_changed",
       ],
-      
     },
 
     field: {
       type: String,
-       
     },
 
     oldValue: String,
@@ -37,21 +42,13 @@ const ThreadActivitySchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Users",
       required: true,
- 
     },
 
-    metadata: mongoose.Schema.Types.Mixed
-
+    metadata: mongoose.Schema.Types.Mixed,
   },
   {
     timestamps: true,
   }
 );
 
-
- 
-
-export default mongoose.model(
-  "ThreadActivity",
-  ThreadActivitySchema
-);
+export default mongoose.model("ThreadActivity", ThreadActivitySchema);

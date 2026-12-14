@@ -1,9 +1,71 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import moment from "moment";
-import { IoCloseOutline, IoPersonOutline, IoPricetagOutline, IoSyncOutline } from "react-icons/io5";
+import {
+  IoArrowRedoOutline,
+  IoArrowUndoOutline,
+  IoCloseOutline,
+  IoLinkOutline,
+  IoMailOpenOutline,
+  IoMailOutline,
+  IoMailUnreadOutline,
+  IoPersonOutline,
+  IoPricetagOutline,
+  IoStar,
+  IoStarOutline,
+  IoSyncOutline,
+  IoTicketOutline,
+  IoTrashOutline,
+} from "react-icons/io5";
 import { TbLoader2 } from "react-icons/tb";
 import { HiOutlineFingerPrint } from "react-icons/hi2";
+
+// One-off events: these have no field / oldValue / newValue
+const EVENT_CONFIG = {
+  thread_created: {
+    label: "Sent a new email",
+    showRecipient: true,
+    icon: <IoMailOutline className="text-blue-500" />,
+    bgColor: "bg-blue-50",
+  },
+  thread_replied: {
+    label: "Replied",
+    showRecipient: true,
+    icon: <IoArrowUndoOutline className="text-emerald-500" />,
+    bgColor: "bg-emerald-50",
+  },
+  thread_forwarded: {
+    label: "Forwarded the email",
+    showRecipient: true,
+    icon: <IoArrowRedoOutline className="text-indigo-500" />,
+    bgColor: "bg-indigo-50",
+  },
+  thread_read: {
+    label: "Read the thread",
+    icon: <IoMailOpenOutline className="text-gray-500" />,
+    bgColor: "bg-gray-50",
+  },
+  thread_unread: {
+    label: "Marked the thread as unread",
+    icon: <IoMailUnreadOutline className="text-orange-500" />,
+    bgColor: "bg-orange-50",
+  },
+  thread_starred: {
+    label: "Starred the thread",
+    icon: <IoStar className="text-amber-500" />,
+    bgColor: "bg-amber-50",
+  },
+  thread_unstarred: {
+    label: "Removed the star",
+    icon: <IoStarOutline className="text-amber-500" />,
+    bgColor: "bg-amber-50",
+  },
+  thread_deleted: {
+    label: "Moved the thread to trash",
+    icon: <IoTrashOutline className="text-red-500" />,
+    bgColor: "bg-red-50",
+  },
+};
 
 const getActivityConfig = (action) => {
   switch (action) {
@@ -22,11 +84,23 @@ const getActivityConfig = (action) => {
         icon: <IoSyncOutline className="text-emerald-500" />,
         bgColor: "bg-emerald-50",
       };
-    default:
+    case "lead_changed":
       return {
-        icon: <HiOutlineFingerPrint className="text-gray-500" />,
-        bgColor: "bg-gray-50",
+        icon: <IoLinkOutline className="text-cyan-500" />,
+        bgColor: "bg-cyan-50",
       };
+    case "ticket_changed":
+      return {
+        icon: <IoTicketOutline className="text-orange-500" />,
+        bgColor: "bg-orange-50",
+      };
+    default:
+      return (
+        EVENT_CONFIG[action] || {
+          icon: <HiOutlineFingerPrint className="text-gray-500" />,
+          bgColor: "bg-gray-50",
+        }
+      );
   }
 };
 
@@ -52,20 +126,45 @@ const UserAvatar = ({ user, size = "size-9" }) => {
   );
 };
 
+function renderChange(title, act, emptyText) {
+  return (
+    <span className="text-gray-700">
+      {title} changed from <span className="text-gray-400 line-through">{act.oldValue || emptyText}</span> to <span className="font-semibold text-gray-900">{act.newValue || emptyText}</span>
+    </span>
+  );
+}
+
+function renderEvent(act) {
+  const event = EVENT_CONFIG[act.action];
+  if (!event) return act.field || "System Update";
+
+  // "to" can be a string or a list of addresses
+  const recipient = event.showRecipient
+    ? [].concat(act.metadata?.to || []).join(", ")
+    : "";
+
+  return (
+    <span className="text-gray-700">
+      {event.label}
+      {recipient && (
+        <>
+          {" "}to <span className="font-semibold text-gray-900">{recipient}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
 function renderActivityText(act) {
   switch (act.action) {
     case "user_changed":
-      return (
-        <span className="text-gray-700">
-          User changed from <span className="text-gray-400 line-through">{act.oldValue || "Unassigned"}</span> to <span className="font-semibold text-gray-900">{act.newValue || "Unassigned"}</span>
-        </span>
-      );
+      return renderChange("User", act, "Unassigned");
     case "category_changed":
-      return (
-        <span className="text-gray-700">
-          Category changed from <span className="line-through text-gray-400">{act.oldValue || "Uncategorized"}</span> to <span className="font-semibold text-gray-900">{act.newValue || "Uncategorized"}</span>
-        </span>
-      );
+      return renderChange("Category", act, "Uncategorized");
+    case "lead_changed":
+      return renderChange("Lead", act, "None");
+    case "ticket_changed":
+      return renderChange("Ticket", act, "None");
     case "status_changed":
       return (
         <span className="text-gray-700">
@@ -73,7 +172,7 @@ function renderActivityText(act) {
         </span>
       );
     default:
-      return act.field || "System Update";
+      return renderEvent(act);
   }
 }
 
@@ -101,16 +200,15 @@ export default function ThreadActivityPanel({ threadId, onClose }) {
 
   return (
     <>
-      <div 
+      <div
         className="fixed inset-0 bg-slate-900/10 backdrop-blur-[2px] z-[60] transition-opacity "
         onClick={onClose}
       />
-      
+
       <div className="fixed right-0 top-0 h-full w-80 md:w-[400px] bg-white shadow-2xl z-[70] flex flex-col border-l border-gray-100 animate-slide-in-right duration-300">
 
-            
         <div className="px-6 py-3 border-b border-gray-100 flex items-center justify-between sticky top-0 z-10 shadow-md    ">
-          
+
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2 font-google">
               <h3 className="text-3xl font-  text-gray-700 uppercase  ">
@@ -126,8 +224,8 @@ export default function ThreadActivityPanel({ threadId, onClose }) {
               Thread Activity
             </p>
           </div>
-          
-          <button 
+
+          <button
             onClick={onClose}
             className="group p-2 hover:bg-gray-50 rounded-xl transition-all duration-200 border border-transparent hover:border-gray-100"
             aria-label="Close panel"
@@ -157,16 +255,16 @@ export default function ThreadActivityPanel({ threadId, onClose }) {
                   const config = getActivityConfig(act.action);
                   return (
                     <div key={act._id} className="flex gap-4 group">
-                      
+
                       {/* Avatar with Action Icon Badge */}
-                      <div className="relative">
+                      <div className="relative shrink-0">
                         <UserAvatar user={act.performedBy} />
                         <div className={`absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-white flex items-center justify-center shadow-sm ${config.bgColor}`}>
                           {React.cloneElement(config.icon, { className: "size-2.5 " + config.icon.props.className })}
                         </div>
                       </div>
 
-                      <div className="flex flex-col pt-0.5">
+                      <div className="flex min-w-0 flex-col pt-0.5">
                         <div className="flex items-center gap-2 mb-0.5">
                           <span className="text-xs font-bold text-gray-900 leading-none">
                             {act.performedBy?.name || "System"}
@@ -175,8 +273,8 @@ export default function ThreadActivityPanel({ threadId, onClose }) {
                             {moment(act.createdAt).fromNow()}
                           </span>
                         </div>
-                        
-                        <div className="text-[13px] leading-snug">
+
+                        <div className="text-[13px] leading-snug break-words">
                           {renderActivityText(act)}
                         </div>
 

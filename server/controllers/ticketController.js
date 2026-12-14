@@ -33,6 +33,7 @@ import ThreadCategory from "../emailModule/models/ThreadCategory.js";
 import { base64UrlToBase64 } from "../utils/gmailApiHelpers/utility.js";
 import { saveEmailMessage } from "../emailModule/utils/saveEmailMessage.js";
 import { getAllTicketsService } from "../services/ticket/ticketService.js";
+import { logThreadActivity } from "../emailModule/services/threadActivity.service.js";
 
 
 
@@ -1237,15 +1238,22 @@ export const updateTickets = async (req, res) => {
 
 
     
-      // const threadId = new mongoose.Types.ObjectId();
-      const thread = await EmailThread.findOneAndUpdate({
-        threadId: ticket?.mailThreadId
-      }, {
-        $set: {
-          userId: user?._id,
-          // category: "ticket",
-        }
-      })
+       // findOneAndUpdate returns the document as it was BEFORE the update
+      const oldThread = await EmailThread.findOneAndUpdate(
+        { threadId: ticket?.mailThreadId },
+        { $set: { userId: user?._id } }
+      );
+
+      try {
+        await logThreadActivity(
+          oldThread,
+          { userId: user?._id },
+          req.user.user._id,
+          { source: "ticket", ticketId: ticket._id }
+        );
+      } catch (activityError) {
+        console.error("Thread activity log failed:", activityError);
+      }
 
 
 

@@ -2,6 +2,7 @@ import { updateTicketAfterEmail } from "../utils/buildGmailReply.js";
 import ticketActivityModel from "../../models/ticketActivityModel.js";
 import { sendThreadEmail } from "../services/sendThreadEmail.service.js";
 import { restartFollowUpTimer } from "../services/followUp.service.js";
+import { logThreadEvent } from "../services/threadActivity.service.js";
 
 export async function reply(req, res) {
   try {
@@ -39,6 +40,19 @@ export async function reply(req, res) {
       sentFrom,
     });
 
+    await logThreadEvent({
+      threadId,
+      companyName,
+      action: "thread_replied",
+      performedBy: req.user.user._id,
+      metadata: {
+        source: ticketId ? "ticket" : "inbox",
+        ticketId,
+        gmailMessageId,
+        to,
+      },
+    });
+
     // If linked to ticket → update ticket
     if (ticketId) {
       const update = {
@@ -70,9 +84,7 @@ export async function reply(req, res) {
 
     // A manual reply restarts the follow-up timer, so a human reply and an
     // automated follow-up never land on the same day.
-    // Wrapped separately: the email is already sent, so this must never fail the request.
-    // ...after the ticket update, replacing the old try/catch block:
-      await restartFollowUpTimer({ companyName, threadId });
+    await restartFollowUpTimer({ companyName, threadId });
 
     res.status(200).json({
       success: true,

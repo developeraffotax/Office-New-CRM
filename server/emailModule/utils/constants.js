@@ -26,5 +26,11 @@ export const TRACKED_FIELDS = {
 
   status: "status_changed",
 
+    leadId: "lead_changed",
+  ticketId: "ticket_changed",
+
   
 };
+
+
+

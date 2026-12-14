@@ -13,7 +13,7 @@ import { emitToAll, emitToUser } from "../../utils/socketEmitter.js";
 import Comment from "../models/Comment.js";
 import EmailMessage from "../models/EmailMessage.js";
 import { trackUserUsageById } from "../../services/user.service.js";
-import { logThreadActivity } from "../services/threadActivity.service.js";
+import { logThreadActivity, logThreadEvent } from "../services/threadActivity.service.js";
 import { attachAutomation } from "../utils/attachAutomation.js";
 import { getGmailSearchIds } from "../services/gmailSearch.js";
 
@@ -812,7 +812,7 @@ export const bulkUpdateThreadMetadata = async (req, res) => {
      */
     const oldThreads = await EmailThread.find({
       _id: { $in: objectIds },
-    }).select("_id userId companyName");
+    }).select("_id userId companyName category status");
 
     /**
      * 6️⃣ Bulk update
@@ -829,6 +829,19 @@ export const bulkUpdateThreadMetadata = async (req, res) => {
         runValidators: true,
       }
     );
+
+
+
+
+        await Promise.all(
+      oldThreads.map((oldThread) =>
+        logThreadActivity(oldThread, updates, req?.user?.user?._id, { source: "bulk" })
+      )
+    );
+
+
+
+    
 
     /**
      * 7️⃣ Fetch updated threads

@@ -1,7 +1,7 @@
 import { buildGmailForward } from "../utils/buildGmailForward.js";
 import { getGmailClient } from "../services/gmail.service.js";
 import { saveEmailMessage } from "../utils/saveEmailMessage.js";
- 
+import { logThreadEvent } from "../services/threadActivity.service.js";
 
 // gmailAttachments.service.js
 export async function getAttachmentContent(gmail, attachment) {
@@ -9,32 +9,28 @@ export async function getAttachmentContent(gmail, attachment) {
   const res = await gmail.users.messages.attachments.get({
     userId: "me",
     messageId: attachment.attachmentMessageId, // if you store both messageId + attachment
-    id: attachment.attachmentId
+    id: attachment.attachmentId,
   });
 
   return res.data?.data || ""; // this is base64
 }
 
-
-
 export async function forward(req, res) {
   const {
     companyName,
-    threadId,        // optional – attach to same thread
+    threadId, // optional – attach to same thread
     to,
     cc,
     bcc,
     subject,
     html,
     forwardedHtml,
-    attachments = [],          // new uploads from frontend
-    originalAttachments = []   // [{ attachmentId, attachmentFileName }]
+    attachments = [], // new uploads from frontend
+    originalAttachments = [], // [{ attachmentId, attachmentFileName }]
   } = req.body;
 
-
-      const userName = req.user.user.name;
-    const userId = req.user.user._id;
-
+  const userName = req.user.user.name;
+  const userId = req.user.user._id;
 
   try {
     const gmail = await getGmailClient(companyName);
@@ -46,16 +42,13 @@ export async function forward(req, res) {
         return {
           filename: a.attachmentFileName,
           mimeType: "application/octet-stream", // optional: you can fetch real type if needed
-          base64
+          base64,
         };
       })
     );
 
     // combine new uploads + original attachments
-    const allAttachments = [
-      ...attachments,
-      ...originalsWithContent
-    ];
+    const allAttachments = [...attachments, ...originalsWithContent];
 
     const raw = buildGmailForward({
       to,
@@ -64,26 +57,34 @@ export async function forward(req, res) {
       subject,
       html,
       forwardedHtml,
-      attachments: allAttachments
+      attachments: allAttachments,
     });
 
     const payload = {
       userId: "me",
-      requestBody: { raw }
+      requestBody: { raw },
     };
 
     if (threadId) payload.requestBody.threadId = threadId;
 
     const response = await gmail.users.messages.send(payload);
 
-    
-        // Save message reference
+    // Save message reference
     await saveEmailMessage({
       gmailThreadId: response?.data?.threadId,
       gmailMessageId: response?.data?.id,
       userName,
       companyName,
-      sentFrom: "CRM-Inbox"
+      sentFrom: "CRM-Inbox",
+    });
+
+    // Log on the source thread when we know it
+    await logThreadEvent({
+      threadId: threadId || response?.data?.threadId,
+      companyName,
+      action: "thread_forwarded",
+      performedBy: userId,
+      metadata: { gmailMessageId: response?.data?.id, to, subject },
     });
 
     res.json({ success: true });

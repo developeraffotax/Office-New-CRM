@@ -1,44 +1,72 @@
 import {
   Button,
   ButtonGroup,
+  Divider,
   FormControl,
   InputLabel,
   MenuItem,
+  Paper,
   Select,
   Stack,
   Tooltip,
 } from "@mui/material";
 import { DatePicker } from "@mui/x-date-pickers";
-import ToggleStatsButton from "../ui/ToggleStatsButton"; 
+import RestartAltIcon from "@mui/icons-material/RestartAlt";
+import ToggleStatsButton from "../ui/ToggleStatsButton";
 import UserFilterSelect from "../../../../components/KpiDashboard/ui/UserFilterSelect"; // adjust if needed
 import { DATE_FILTER_OPTIONS, QUICK_RANGE_FILTERS } from "../constants";
 
 const datePickerSlotProps = {
-  textField: { size: "small", variant: "outlined", sx: { width: 130 } },
+  textField: {
+    size: "small",
+    variant: "outlined",
+    sx: {
+      width: 132,
+      "& .MuiOutlinedInput-root": {
+        borderRadius: 1.5,
+        bgcolor: "#fff",
+        fontSize: 13,
+      },
+    },
+  },
+};
+
+const selectSx = {
+  bgcolor: "#fff",
+  borderRadius: 1.5,
+  fontSize: 13,
+  "& .MuiOutlinedInput-notchedOutline": {
+    borderColor: "rgba(15, 23, 42, 0.12)",
+  },
+  "&:hover .MuiOutlinedInput-notchedOutline": {
+    borderColor: "rgba(15, 23, 42, 0.22)",
+  },
+  "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
+    borderColor: "primary.main",
+  },
 };
 
 const resetButtonSx = {
-  height: 32,
-  px: 1.5,
-  borderRadius: 1.5,
+  color: "#d32f2f",
+  borderColor: "#ef9a9a",
+  borderRadius: "8px",
   textTransform: "none",
-  fontWeight: 600,
-  borderColor: "rgba(15,23,42,0.12)",
-  color: "#475569",
-  bgcolor: "#fff",
+  fontWeight: 500,
+  px: 1.5,
   "&:hover": {
-    bgcolor: "#f1f5f9",
-    borderColor: "rgba(15,23,42,0.2)",
+    borderColor: "#d32f2f",
+    backgroundColor: "rgba(211, 47, 47, 0.06)",
   },
 };
 
 const quickRangeButtonSx = (isActive) => ({
-  minWidth: 32,
-  width: 32,
-  height: 32,
+  minWidth: 34,
+  width: 34,
+  height: 34,
   p: 0,
-  fontSize: 10,
+  fontSize: 11,
   fontWeight: 700,
+  borderRadius: 1.25,
   ...(isActive && {
     bgcolor: "primary.main",
     color: "primary.contrastText",
@@ -63,85 +91,125 @@ export default function ChartFilters({
   selectedUsers,
   onUsersChange,
   onReset,
-
-  savedViews
+  savedViews,
 }) {
   return (
-    <Stack
-      direction="row"
-      spacing={1}
-      flexWrap="wrap"
-      useFlexGap
-      justifyContent="flex-end"
-      alignItems="center"
+    <Paper
+      elevation={0}
+      sx={{
+        flexGrow: 1,
+        px: 2,
+        py: 1.5,
+        borderRadius: 2.5,
+        border: "1px solid",
+        borderColor: "rgba(15, 23, 42, 0.08)",
+        bgcolor: "#ffffff",
+        boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
+      }}
     >
-
-      {savedViews}
-      <ToggleStatsButton showStats={showStats} onToggle={onToggleStats} />
-
-      {dateFilter === "custom" && (
-        <>
-          <DatePicker
-            label="Start"
-            value={dateRange[0]}
-            onChange={(newValue) => onDateRangeChange([newValue, dateRange[1]])}
-            slotProps={datePickerSlotProps}
-          />
-          <DatePicker
-            label="End"
-            value={dateRange[1]}
-            onChange={(newValue) => onDateRangeChange([dateRange[0], newValue])}
-            slotProps={datePickerSlotProps}
-          />
-        </>
-      )}
-
-      <FormControl size="small" sx={{ minWidth: 140 }}>
-        <InputLabel>Date Filter</InputLabel>
-        <Select
-          value={dateFilter}
-          label="Date Filter"
-          onChange={(e) => onDateFilterChange(e.target.value)}
-          sx={{ bgcolor: "#fff", borderRadius: 1.5 }}
-        >
-          {DATE_FILTER_OPTIONS.map(({ value, label }) => (
-            <MenuItem key={value} value={value}>
-              {label}
-            </MenuItem>
-          ))}
-        </Select>
-      </FormControl>
-
-      <ButtonGroup variant="outlined" size="small">
-        {QUICK_RANGE_FILTERS.map(({ code, label, filter }) => (
-          <Tooltip key={filter} title={label} arrow>
-            <Button
-              onClick={() => onQuickRangeSelect(filter)}
-              sx={quickRangeButtonSx(dateFilter === filter)}
-            >
-              {code}
-            </Button>
-          </Tooltip>
-        ))}
-      </ButtonGroup>
-
-      <FormControl size="small">
-        <UserFilterSelect
-          users={users}
-          teams={teams}
-          selected={selectedUsers}
-          onChange={onUsersChange}
-        />
-      </FormControl>
-
-      <Button
-        variant="outlined"
-        size="small"
-        onClick={onReset}
-        sx={resetButtonSx}
+      <Stack
+        direction="row"
+        spacing={1.5}
+        flexWrap="wrap"
+        useFlexGap
+        alignItems="center"
       >
-        Reset
-      </Button>
-    </Stack>
+        {/* Date controls */}
+        <Stack
+          direction="row"
+          spacing={1}
+          flexWrap="wrap"
+          useFlexGap
+          alignItems="center"
+        >
+          {dateFilter === "custom" && (
+            <>
+              <DatePicker
+                label="Start"
+                value={dateRange[0]}
+                onChange={(newValue) =>
+                  onDateRangeChange([newValue, dateRange[1]])
+                }
+                slotProps={datePickerSlotProps}
+              />
+              <DatePicker
+                label="End"
+                value={dateRange[1]}
+                onChange={(newValue) =>
+                  onDateRangeChange([dateRange[0], newValue])
+                }
+                slotProps={datePickerSlotProps}
+              />
+            </>
+          )}
+
+          <FormControl size="small" sx={{ minWidth: 140 }}>
+            <InputLabel>Date Filter</InputLabel>
+            <Select
+              value={dateFilter}
+              label="Date Filter"
+              onChange={(e) => onDateFilterChange(e.target.value)}
+              sx={selectSx}
+            >
+              {DATE_FILTER_OPTIONS.map(({ value, label }) => (
+                <MenuItem key={value} value={value}>
+                  {label}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+
+          <ButtonGroup variant="outlined" size="small">
+            {QUICK_RANGE_FILTERS.map(({ code, label, filter }) => (
+              <Tooltip key={filter} title={label} arrow>
+                <Button
+                  onClick={() => onQuickRangeSelect(filter)}
+                  sx={quickRangeButtonSx(dateFilter === filter)}
+                >
+                  {code}
+                </Button>
+              </Tooltip>
+            ))}
+          </ButtonGroup>
+        </Stack>
+
+        <Divider
+          orientation="vertical"
+          flexItem
+          sx={{ mx: 0.5, borderColor: "rgba(15,23,42,0.1)" }}
+        />
+
+        {/* Saved views */}
+        <Stack direction="row" spacing={1} alignItems="center">
+          {savedViews}
+        </Stack>
+
+        {/* Spacer pushes the remaining controls to the right */}
+        <Stack sx={{ flexGrow: 1 }} />
+
+        <ToggleStatsButton showStats={showStats} onToggle={onToggleStats} />
+
+        <FormControl size="small">
+          <UserFilterSelect
+            users={users}
+            teams={teams}
+            selected={selectedUsers}
+            onChange={onUsersChange}
+          />
+        </FormControl>
+
+        <Tooltip title="Reset all filters" arrow>
+          <Button
+            variant="outlined"
+            size="small"
+            onClick={onReset}
+            startIcon={<RestartAltIcon sx={{ fontSize: 18 }} />}
+            sx={resetButtonSx}
+          >
+            Reset
+          </Button>
+        </Tooltip>
+      </Stack>
+    </Paper>
   );
 }

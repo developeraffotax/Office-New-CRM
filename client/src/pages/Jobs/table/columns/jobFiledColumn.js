@@ -14,7 +14,8 @@ export const jobFiledColumn = ({ handleUpdateUser, users }) => {
               column.setFilterValue("");
             }}
           >
-            Job Filed
+            {/* Job Filed */}
+            Job Completed
           </span>
           <select
             value={column.getFilterValue() || ""}
@@ -54,7 +55,7 @@ export const jobFiledColumn = ({ handleUpdateUser, users }) => {
       );
     },
 
-    size: 110,
+    size: 115,
     minSize: 80,
     maxSize: 150,
     grow: false,

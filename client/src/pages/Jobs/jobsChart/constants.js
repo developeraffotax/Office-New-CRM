@@ -8,13 +8,13 @@ export const TARGET_SUFFIX = " (Target)";
 export const JOB_METRIC_OPTIONS = [
   { value: "prepared", label: "Prepared" },
   { value: "reviewed", label: "Reviewed" },
-  { value: "filed", label: "Filed" },
+  { value: "filed", label: "Completed" },
 ];
 
 export const JOB_METRIC_LABELS = {
   prepared: "Jobs Prepared",
   reviewed: "Jobs Reviewed",
-  filed: "Jobs Filed",
+  filed: "Jobs Completed",
 };
 
 // Add { value: "event", ... } once preparedAt / reviewedAt / filedAt are stamped on the backend
@@ -43,7 +43,7 @@ export const DEFAULTS = {
   dateBasis: "workDeadline", // was "created"
   view: VIEW.MONTHLY,
   dateFilter: DATE_FILTER.THIS_YEAR,
-  showStats: true,
+  showStats: false,
   showTargets: true,
  
 };

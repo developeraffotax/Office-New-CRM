@@ -1,5 +1,5 @@
 import React from "react";
-import { Box, Stack } from "@mui/material"; 
+import { Box, Stack } from "@mui/material";
 import LeadChartFilters from "./ChartFilters";
 import { statsBoxSx, toolbarSx } from "../styles";
 import JobsStats from "./JobsStats";
@@ -13,27 +13,10 @@ export default function ChartToolbar({
   teams,
   onReset,
   savedViews,
-  dateBasis
+  dateBasis,
 }) {
   return (
-    <Stack
-      direction={{ xs: "column", lg: "row" }}
-      justifyContent="space-between"
-      alignItems={{ xs: "stretch", lg: "flex-start" }}
-      spacing={1.5}
-      sx={toolbarSx}
-    >
-      <Box sx={statsBoxSx}>
-        {showStats && (
-          <JobsStats
-            users={filters.selectedUsers}
-            dateRange={filters.dateRange}
-            isAdmin={admin}
-            dateBasis={dateBasis}
-          />
-        )}
-      </Box>
-
+    <Stack direction="column" alignItems="stretch" spacing={1.5} sx={toolbarSx}>
       <LeadChartFilters
         showStats={showStats}
         onToggleStats={onToggleStats}
@@ -47,9 +30,19 @@ export default function ChartToolbar({
         selectedUsers={filters.selectedUsers}
         onUsersChange={filters.setSelectedUsers}
         onReset={onReset}
-
         savedViews={savedViews}
       />
+
+      {showStats && (
+        <Box sx={[statsBoxSx, { width: "100%" }]}>
+          <JobsStats
+            users={filters.selectedUsers}
+            dateRange={filters.dateRange}
+            isAdmin={admin}
+            dateBasis={dateBasis}
+          />
+        </Box>
+      )}
     </Stack>
   );
 }

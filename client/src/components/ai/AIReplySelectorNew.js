@@ -6,6 +6,7 @@ import {
   HiOutlineDocumentDuplicate,
   HiCheckCircle,
   HiXMark,
+  HiOutlineMicrophone,
 } from "react-icons/hi2";
 import { RiRobot2Line } from "react-icons/ri";
 import { BsFillReplyAllFill } from "react-icons/bs";
@@ -39,6 +40,7 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
   const [customInstructions, setCustomInstructions] = useState("");
   const [showPrompt, setShowPrompt] = useState(true);
   const [replyType, setReplyType] = useState("brief"); // "brief" | "comprehensive"
+  const [isListening, setIsListening] = useState(false);
 
   const [project, setProject] = useState(() => {
     try {
@@ -54,8 +56,14 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
   });
 
   const abortControllerRef = useRef(null);
+  const recognitionRef = useRef(null);
+  const voiceBasePromptRef = useRef("");
+  const voiceTranscriptRef = useRef("");
+  const voiceErrorRef = useRef(false);
+  const cancelVoiceSessionRef = useRef(false);
+  const generateRepliesRef = useRef(null);
 
-  const generateReplies = useCallback(async () => {
+  const generateReplies = useCallback(async (instructions = customInstructions) => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
@@ -78,7 +86,7 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
           API_URL,
           {
             threadId,
-            customInstructions: customInstructions.trim() || undefined,
+            customInstructions: instructions.trim() || undefined,
             projectId: project?._id,
             companyName: companyName?.toLowerCase(),
             optionNumber: option,
@@ -102,11 +110,101 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
     });
   }, [threadId, project?._id, companyName, customInstructions, replyType]);
 
+  generateRepliesRef.current = generateReplies;
+
   // Regenerate when thread / project / company / replyType changes
   useEffect(() => {
     generateReplies();
     return () => abortControllerRef.current?.abort();
   }, [threadId, project?._id, companyName, replyType]);
+
+  useEffect(() => {
+    return () => {
+      cancelVoiceSessionRef.current = true;
+      recognitionRef.current?.abort();
+    };
+  }, []);
+
+  const handleVoiceInput = () => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      return;
+    }
+
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      toast.error("Speech recognition is not supported in this browser.");
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = navigator.language || "en-US";
+    recognition.continuous = false;
+    recognition.interimResults = true;
+
+    voiceBasePromptRef.current = customInstructions.trim();
+    voiceTranscriptRef.current = "";
+    voiceErrorRef.current = false;
+    cancelVoiceSessionRef.current = false;
+
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results)
+        .map((result) => result[0].transcript.trim())
+        .filter(Boolean)
+        .join(" ");
+
+      voiceTranscriptRef.current = transcript;
+      setCustomInstructions(
+        [voiceBasePromptRef.current, transcript].filter(Boolean).join(" ")
+      );
+    };
+
+    recognition.onerror = (event) => {
+      voiceErrorRef.current = true;
+      const messages = {
+        "audio-capture": "No microphone was found.",
+        "not-allowed": "Please allow microphone access to use voice input.",
+        "service-not-allowed": "Speech recognition is not available.",
+        "no-speech": "No speech was detected. Please try again.",
+        network: "Speech recognition failed because of a network error.",
+      };
+      toast.error(
+        messages[event.error] || "Voice input failed. Please try again."
+      );
+    };
+
+    recognition.onend = () => {
+      recognitionRef.current = null;
+      if (cancelVoiceSessionRef.current) return;
+
+      setIsListening(false);
+      const transcript = voiceTranscriptRef.current.trim();
+      if (!transcript || voiceErrorRef.current) return;
+
+      const instructions = [
+        voiceBasePromptRef.current,
+        transcript,
+      ]
+        .filter(Boolean)
+        .join(" ");
+      setCustomInstructions(instructions);
+      generateRepliesRef.current?.(instructions);
+    };
+
+    recognitionRef.current = recognition;
+    setIsListening(true);
+
+    try {
+      recognition.start();
+    } catch (error) {
+      recognitionRef.current = null;
+      setIsListening(false);
+      console.error("Failed to start speech recognition", error);
+      toast.error("Could not start voice input. Please try again.");
+    }
+  };
 
   const copyToClipboard = (e, text) => {
     e.stopPropagation();
@@ -236,6 +334,7 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
             <textarea
               value={customInstructions}
               onChange={(e) => setCustomInstructions(e.target.value)}
+              disabled={isListening}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
@@ -247,6 +346,34 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
               className="w-full resize-none rounded-md border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-400 outline-none"
               rows={3}
             />
+            <div className="mt-2 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={handleVoiceInput}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  isListening
+                    ? "border-red-200 bg-red-50 text-red-600"
+                    : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                }`}
+                title={
+                  isListening
+                    ? "Stop voice input"
+                    : "Add instructions using your voice"
+                }
+              >
+                {isListening ? (
+                  <HiXMark className="h-4 w-4" />
+                ) : (
+                  <HiOutlineMicrophone className="h-4 w-4" />
+                )}
+                {isListening ? "Stop listening" : "Speak"}
+              </button>
+              {isListening && (
+                <span className="text-xs text-slate-500" role="status">
+                  Listening...
+                </span>
+              )}
+            </div>
           </div>
         )}
 

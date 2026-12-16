@@ -144,8 +144,8 @@ export const getActionType = (messages = []) => {
 
 
 
-export const sanitizeUserPrompt = (text = "") => {
-  return text.slice(0, 800).trim(); // just cap length, don't mutate content
+export const sanitizeUserPrompt = (text = "", maxLength = 800) => {
+  return text.slice(0, maxLength).trim(); // just cap length, don't mutate content
 };
 
 export const buildUserCustomizationBlock = (customInstructions) => {

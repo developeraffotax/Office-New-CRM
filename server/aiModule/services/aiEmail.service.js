@@ -14,9 +14,12 @@ export async function generateEmailDraft({
   projectId,
   customInstructions = "",
   optionNumber = 1,
+  voiceMode = false, // spoken instruction drives the email; optionNumber length rules are skipped
 }) {
   const contextMessages = buildEmailContext(messages);
   const actionType = getActionType(messages);
+  const hasCustomInstructions = !!customInstructions?.trim();
+  const isVoice = voiceMode && hasCustomInstructions;
 
     const project =
     (projectId && (await aiProject.findById(projectId).lean())) || {
@@ -27,13 +30,14 @@ export async function generateEmailDraft({
   const systemPrompt = createSystemPrompt(
     actionType,
     buildProjectContext(project),
-    !!customInstructions?.trim(),
+    hasCustomInstructions,
+    isVoice,
   );
-  const userPrompt = createUserPrompt(contextMessages, actionType, optionNumber, customInstructions);
+  const userPrompt = createUserPrompt(contextMessages, actionType, optionNumber, customInstructions, isVoice);
 
   const completion = await openai.chat.completions.create({
     model: "gpt-5.6-luna",
-    max_completion_tokens: 800,
+    max_completion_tokens: isVoice ? 2000 : 800, // voice has no length rule, so leave room for long emails
     messages: [
       { role: "system", content: systemPrompt },
       { role: "user", content: userPrompt },

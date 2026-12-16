@@ -18,7 +18,7 @@ const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 export const generateEmailReplies = async (req, res) => {
   try {
-    const { threadId, customInstructions, projectId, companyName, optionNumber } = req.body;
+    const { threadId, customInstructions, projectId, companyName, optionNumber, voiceMode } = req.body;
 
     if (!threadId) {
       return res.status(400).json({
@@ -43,7 +43,7 @@ export const generateEmailReplies = async (req, res) => {
     const startTime = performance.now();
     
     
-    const emailDraft = await generateEmailDraft({ messages, companyName, projectId, customInstructions, optionNumber, });
+    const emailDraft = await generateEmailDraft({ messages, companyName, projectId, customInstructions, optionNumber, voiceMode: voiceMode === true, });
 
 
 
@@ -52,7 +52,7 @@ export const generateEmailReplies = async (req, res) => {
 
     const endTime = performance.now();
     console.log(
-      `OpenAI API for Option ${optionNumber || 1} completed in ${(endTime - startTime).toFixed(0)} ms`.bgMagenta.white
+      `OpenAI API for ${voiceMode === true ? "Voice" : `Option ${optionNumber || 1}`} completed in ${(endTime - startTime).toFixed(0)} ms`.bgMagenta.white
     );
     // ---------------- PERFORMANCE HOOK END ----------------
  

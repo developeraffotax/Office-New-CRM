@@ -40,6 +40,7 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
   const [customInstructions, setCustomInstructions] = useState("");
   const [showPrompt, setShowPrompt] = useState(true);
   const [replyType, setReplyType] = useState("brief"); // "brief" | "comprehensive"
+  const [voiceMode, setVoiceMode] = useState(false); // spoken instruction replaces brief/comprehensive
   const [isListening, setIsListening] = useState(false);
 
   const [project, setProject] = useState(() => {
@@ -64,7 +65,16 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
   const generateRepliesRef = useRef(null);
   const promptInputRef = useRef(null);
 
-  const generateReplies = useCallback(async (instructions = customInstructions) => {
+  const generateReplies = useCallback(async ({
+    instructions = customInstructions,
+    type = replyType,
+    voice = voiceMode,
+  } = {}) => {
+    const trimmedInstructions = instructions.trim();
+    // Voice mode needs an instruction to follow; without one use brief/comprehensive
+    const isVoice = voice && !!trimmedInstructions;
+    setVoiceMode(isVoice);
+
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
@@ -77,7 +87,12 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
     setReplies([]);
 
     // Only one option based on the selected type
-    const options = replyType === "brief" ? [2] : [4];
+    const options = type === "brief" ? [2] : [4];
+    const label = isVoice
+      ? "Voice"
+      : type === "brief"
+        ? "Brief"
+        : "Comprehensive";
 
     let completedCount = 0;
 
@@ -87,16 +102,16 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
           API_URL,
           {
             threadId,
-            customInstructions: instructions.trim() || undefined,
+            customInstructions: trimmedInstructions || undefined,
             projectId: project?._id,
             companyName: companyName?.toLowerCase(),
-            optionNumber: option,
+            ...(isVoice ? { voiceMode: true } : { optionNumber: option }),
           },
           { signal: controller.signal }
         );
 
         if (!controller.signal.aborted) {
-          setReplies((prev) => [...prev, data.reply]);
+          setReplies((prev) => [...prev, { ...data.reply, label }]);
         }
       } catch (err) {
         if (!axios.isCancel(err)) {
@@ -109,15 +124,16 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
         }
       }
     });
-  }, [threadId, project?._id, companyName, customInstructions, replyType]);
+  }, [threadId, project?._id, companyName, customInstructions, replyType, voiceMode]);
 
   generateRepliesRef.current = generateReplies;
 
-  // Regenerate when thread / project / company / replyType changes
+  // Regenerate when thread / project / company changes.
+  // Reply type changes are handled in handleTypeChange.
   useEffect(() => {
     generateReplies();
     return () => abortControllerRef.current?.abort();
-  }, [threadId, project?._id, companyName, replyType]);
+  }, [threadId, project?._id, companyName]);
 
   useEffect(() => {
     return () => {
@@ -191,7 +207,7 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
         .filter(Boolean)
         .join(" ");
       setCustomInstructions(instructions);
-      generateRepliesRef.current?.(instructions);
+      generateRepliesRef.current?.({ instructions, voice: true });
     };
 
     recognitionRef.current = recognition;
@@ -231,15 +247,20 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
   };
 
   const handleTypeChange = (type) => {
-    if (type === replyType) return;
+    if (type === replyType && !voiceMode) return;
     setReplyType(type);
+    generateReplies({ type, voice: false });
   };
 
-  // Clears the custom instructions text only (does not regenerate)
+  // Clears the custom instructions and leaves voice mode (does not regenerate)
   const handleClearInstructions = () => {
     setCustomInstructions("");
+    setVoiceMode(false);
     promptInputRef.current?.focus();
   };
+
+  // Neither type is active while a spoken instruction is in control
+  const activeType = isListening || voiceMode ? null : replyType;
 
   return (
     <div className="h-full flex flex-col bg-white rounded-xl shadow-2xl ring-1 ring-slate-200/70 overflow-hidden animate-fade-in">
@@ -287,9 +308,10 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
             <div className="flex items-center bg-slate-100 rounded-lg p-0.5">
               <button
                 onClick={() => handleTypeChange("brief")}
+                disabled={isListening}
                 title="Brief"
                 className={`p-1.5 rounded-md transition-all ${
-                  replyType === "brief"
+                  activeType === "brief"
                     ? "bg-white text-orange-600 shadow-sm"
                     : "text-slate-400 hover:text-slate-600"
                 }`}
@@ -298,9 +320,10 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
               </button>
               <button
                 onClick={() => handleTypeChange("comprehensive")}
+                disabled={isListening}
                 title="Comprehensive"
                 className={`p-1.5 rounded-md transition-all ${
-                  replyType === "comprehensive"
+                  activeType === "comprehensive"
                     ? "bg-white text-orange-600 shadow-sm"
                     : "text-slate-400 hover:text-slate-600"
                 }`}
@@ -324,7 +347,7 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
             </button>
 
             <button
-              onClick={generateReplies}
+              onClick={() => generateReplies()}
               disabled={loading}
               className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors disabled:opacity-50"
               title="Regenerate"
@@ -374,12 +397,14 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                   isListening
                     ? "border-red-200 bg-red-50 text-red-600"
+                    : voiceMode
+                    ? "border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100"
                     : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:border-slate-300"
                 }`}
                 title={
                   isListening
                     ? "Stop voice input"
-                    : "Add instructions using your voice"
+                    : "Say what the email should say. Replaces Brief / Comprehensive"
                 }
               >
                 {isListening ? (
@@ -439,7 +464,7 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
                             : "bg-slate-100 text-slate-500"
                         }`}
                       >
-                        {replyType === "brief" ? "Brief" : "Comprehensive"}
+                        {r.label}
                       </span>
                       {isSelected && (
                         <span className="flex items-center gap-1 text-orange-600 text-[10px] font-semibold">
@@ -477,7 +502,7 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
                 </div>
                 <p className="text-sm text-slate-500">No suggestions yet</p>
                 <button
-                  onClick={generateReplies}
+                  onClick={() => generateReplies()}
                   className="mt-3 rounded-full bg-orange-50 px-4 py-1.5 text-sm font-semibold text-orange-600 hover:bg-orange-100 transition-colors"
                 >
                   Generate

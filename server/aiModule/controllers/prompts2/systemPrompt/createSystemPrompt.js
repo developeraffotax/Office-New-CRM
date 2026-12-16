@@ -5,10 +5,17 @@ import { baseSystemPrompt } from "./systemPrompts.js";
 export const createSystemPrompt = (
   actionType,
   projectContext = "",
-  hasCustomInstructions = false
+  hasCustomInstructions = false,
+  isVoice = false
 ) => {
   const actionPrompt =
     actionType === REPLY ? actionPrompts.reply : actionPrompts.followUp;
+
+  const customRule = isVoice
+    ? "The sender's SPOKEN INSTRUCTION given at the end of this conversation — it decides what the email says, its tone and its length, and overrides every default and the project context above."
+    : hasCustomInstructions
+      ? "The sender's custom instructions given later in this conversation — these override the tone/style/length defaults above."
+      : "The tone/style/length defaults above.";
 
   return `
 ${baseSystemPrompt}
@@ -20,7 +27,7 @@ ${actionPrompt}
 PRIORITY ORDER
 --------------
 1. The OUTPUT FORMAT rules below — always.
-2. ${hasCustomInstructions ? "The sender's custom instructions given later in this conversation — these override the tone/style/length defaults above." : "The tone/style/length defaults above."}
+2. ${customRule}
 3. Project context and company defaults above.
 
 IMPORTANT

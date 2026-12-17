@@ -8,9 +8,8 @@ import {
   dismissAllNotification,
   updateAllNotification,
 } from "../../../redux/slices/notificationSlice";
-import { setFilterId } from "../../../redux/slices/authSlice";
-import { openJobModal, openModal, openTicketModal } from "../../../redux/slices/globalModalSlice";
 import { getNotificationCategory, isNotificationAllowed,  } from "./getNotificationCategory";
+import { openNotificationTarget } from "./openNotificationTarget";
 import { hasPermission } from "../../../utlis/checkPermission";
 import axios from "axios";
 import toast from "react-hot-toast";
@@ -124,116 +123,12 @@ const handleNotificationClick = (e, item) => {
     e?.metaKey || // Mac Cmd+Click
     e?.button === 1; // Middle mouse click
 
-  // Ticket
-  if (item.entityType === "ticket") {
-    // if (isNewTab) {
-    //   window.open(`/tickets/${item.taskId}`, "_blank");
-    //   return;
-    // }
-
-    dispatch(
-      openModal({
-        modal: "ticket",
-        data: { ticketId: item.taskId },
-      })
-    );
-
-    setOpen(false);
-    return;
-  }
-
-  // Job
-  if (item.entityType === "job" && item.type !== "job_assigned") {
-    // if (isNewTab) {
-    //   window.open(`/jobs/${item.taskId}`, "_blank");
-    //   return;
-    // }
-
-    dispatch(
-      openModal({
-        modal: "job",
-        data: { clientId: item.taskId },
-      })
-    );
-
-    setOpen(false);
-    return;
-  }
-
-  // Task
-  if (item.entityType === "task") {
-    // if (isNewTab) {
-    //   window.open(`/tasks/${item.taskId}`, "_blank");
-    //   return;
-    // }
-
-    dispatch(
-      openModal({
-        modal: "task",
-        data: { taskId: item.taskId },
-      })
-    );
-
-    setOpen(false);
-    return;
-  }
-
-  // Mailbox
-  if (item.entityType === "mailbox") {
-    let url = `${item.redirectLink}`;
-
-    // if(item.type === "thread_assigned" || item.type === "email_received") {
-    //   url = `${item.redirectLink}&mailThreadId=${item.taskId}`;
-
-    // }
-
-
-    if (isNewTab) {
-      window.open(url, "_blank");
-      return;
-    }
-
-    setOpen(false);
-    return navigate(url);
-  }
-
-  // WhatsApp
-  if (item.entityType === "whatsapp") {
-    const url = item.redirectLink;
-
-    if (isNewTab) {
-      window.open(url, "_blank");
-      return;
-    }
-
-    setOpen(false);
-    return navigate(url);
-  }
-
-
-  if (item.entityType === "lead") {
-    let url = `${item.redirectLink}`;
-
-    if (isNewTab) {
-      window.open(url, "_blank");
-      return;
-    }
-
-    setOpen(false);
-    return navigate(url);
-  }
-
-  // Default behaviour
-  const url = `${item.redirectLink}?comment_taskId=${item.taskId}`;
-
-  if (isNewTab) {
-    window.open(url, "_blank");
-    return;
-  }
-
-  navigate(url);
-  dispatch(setFilterId(item.taskId));
-  setOpen(false);
+  openNotificationTarget(item, {
+    dispatch,
+    navigate,
+    isNewTab,
+    onClose: () => setOpen(false),
+  });
 };
 
 

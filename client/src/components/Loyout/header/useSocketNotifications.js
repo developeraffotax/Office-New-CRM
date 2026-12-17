@@ -1,8 +1,14 @@
 import { useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useSocket } from "../../../context/socketProvider";
-import { getNotifications } from "../../../redux/slices/notificationSlice";
+import { useNavigate } from "react-router-dom";
+import {
+  getNotifications,
+  updateNotification,
+} from "../../../redux/slices/notificationSlice";
 import { getRemindersCount } from "../../../redux/slices/reminderSlice";
+import { showBrowserNotification } from "./browserNotification";
+import { openNotificationTarget } from "./openNotificationTarget";
 
 export const useSocketNotifications = (
   getTimerStatus,
@@ -10,6 +16,10 @@ export const useSocketNotifications = (
 ) => {
   const socket = useSocket();
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+  // Keep latest navigate in a ref so route changes don't re-bind socket listeners
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
   const auth = useSelector((state) => state.auth.auth);
   const { settings } = useSelector((state) => state.settings);
 
@@ -80,13 +90,20 @@ export const useSocketNotifications = (
       }
 
       // Browser notification
-      if (Notification.permission === "granted") {
-        new Notification("New Notification", {
-          body: notification.title || "You have a new update",
-          icon: "/logo.png",
-          badge: "/logo.png",
+      showBrowserNotification(notification, (item) => {
+        // Mark as read, then route exactly like a click in the notification panel
+        dispatch(
+          updateNotification({
+            id: item._id,
+            userId: auth.user.id,
+            status: item.status,
+          })
+        );
+        openNotificationTarget(item, {
+          dispatch,
+          navigate: (url) => navigateRef.current(url),
         });
-      }
+      });
     };
 
     const handleNewReminder = () => {

@@ -21,7 +21,32 @@ import {
 } from "../services/activityLog/bulkActivityService.js";
 import { getAllLeadsService } from "../services/lead/leadService.js";
 import { buildLabels, getWeeklyGoalTotals, parseRequestedUsers, resolveUsers } from "./shared.utils.js";
- 
+import { scheduleNotification } from "../utils/customFns/scheduleNotification.js";
+
+// Notify the newly assigned job holder of a lead (real-time via socket + saved in DB).
+// Fire-and-forget: never throws, so it can't affect the request flow.
+const notifyLeadAssigned = async (lead, assignedBy) => {
+  try {
+    const newHolder = lead?.jobHolder;
+    if (!newHolder || newHolder === assignedBy?.name) return;
+
+    const notiUser = await userModel.findOne({ name: newHolder }).select("_id");
+    if (!notiUser) return;
+
+    scheduleNotification(true, {
+      title: "New Lead Assigned",
+      redirectLink: `/leads?leadId=${lead._id.toString()}&tab=${lead.status || "progress"}`,
+      description: `${assignedBy?.name || "Someone"} assigned you a new lead${lead.companyName ? ` of "${lead.companyName}"` : ""}${lead.clientName ? ` | Client: ${lead.clientName}` : ""}`,
+      taskId: `${lead._id}`,
+      userId: notiUser._id,
+      type: "lead_assigned",
+      entityType: "lead",
+    });
+  } catch (err) {
+    console.error("❌ Failed to create lead assignment notification:", err);
+  }
+};
+
 
 // Create Lead
 export const createLead = async (req, res) => {
@@ -181,6 +206,14 @@ export const updateLead = async (req, res) => {
       updatedKeys,
       userId,
     );
+
+    if (
+      updateKeys.includes("jobHolder") &&
+      updataLead?.jobHolder &&
+      updataLead.jobHolder !== beforeSnapshot.jobHolder
+    ) {
+      notifyLeadAssigned(updataLead, req.user.user);
+    }
 
     res.status(200).send({
       success: true,
@@ -580,6 +613,16 @@ export const updateBulkLeads = async (req, res) => {
       updatedKeys,
       performedBy: userId,
     });
+
+    if (updateData.jobHolder) {
+      const beforeById = new Map(beforeLeads.map((l) => [l._id.toString(), l]));
+      afterLeads.forEach((lead) => {
+        const before = beforeById.get(lead._id.toString());
+        if (before?.jobHolder !== lead.jobHolder) {
+          notifyLeadAssigned(lead, req.user.user);
+        }
+      });
+    }
 
     res.status(200).send({
       success: true,

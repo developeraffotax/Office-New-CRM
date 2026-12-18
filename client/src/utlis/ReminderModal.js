@@ -6,6 +6,7 @@ import {
   IoTimeOutline,
   IoCheckmarkCircle,
   IoAlarmOutline,
+  IoPersonOutline,
 } from "react-icons/io5";
 import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
@@ -15,6 +16,7 @@ import {
   setShowReminder,
   snoozeReminder,
 } from "../redux/slices/reminderSlice";
+import { getReminderCreatorLabel } from "./reminderCreator";
 
 function formatScheduledAt(input) {
   if (!input) return "";
@@ -40,6 +42,7 @@ function formatScheduledAt(input) {
 const ReminderModal = () => {
   const showReminder = useSelector((state) => state.reminder.showReminder);
   const reminderData = useSelector((state) => state.reminder.reminderData);
+  const auth = useSelector((state) => state.auth.auth);
   const dispatch = useDispatch();
 
   const [showCustomPicker, setShowCustomPicker] = useState(false);
@@ -64,6 +67,8 @@ const ReminderModal = () => {
   }, []);
 
   if (!showReminder) return null;
+
+  const creatorLabel = getReminderCreatorLabel(reminderData, auth?.user?.id);
 
   // Local "now" formatted for datetime-local's min attr, so past times can't be picked
   const minDateTime = new Date(
@@ -146,6 +151,15 @@ const ReminderModal = () => {
                     __html: reminderData?.description,
                   }}
                 />
+              )}
+              {creatorLabel && (
+                <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-400">
+                  <IoPersonOutline size={13} />
+                  <span>Created by</span>
+                  <span className="font-medium text-slate-600">
+                    {creatorLabel}
+                  </span>
+                </p>
               )}
             </div>
 

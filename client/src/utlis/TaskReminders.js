@@ -7,6 +7,7 @@ import { IoClose } from "react-icons/io5";
 import { TbLoader2 } from "react-icons/tb";
 import { useSelector } from "react-redux";
 import { style } from "../utlis/CommonStyle"; // ← adjust path if needed
+import { getReminderCreatorLabel } from "./reminderCreator";
 
 const TaskReminders = ({ taskId, refreshKey, onReminderUpdated }) => {
   const auth = useSelector((state) => state.auth.auth);
@@ -256,6 +257,7 @@ const handleDeleteGroup = async () => {
         {reminders.map((r) => {
           const isCreator =
             r.createdBy?.toString() === auth?.user?.id?.toString();
+          const creatorLabel = getReminderCreatorLabel(r, auth?.user?.id);
 
           return (
             <div
@@ -270,6 +272,17 @@ const handleDeleteGroup = async () => {
               <span className="whitespace-nowrap text-gray-400">
                 {format(new Date(r.scheduledAt), "dd MMM h:mm a")}
               </span>
+              {creatorLabel && (
+                <>
+                  <span className="text-gray-300">·</span>
+                  <span
+                    className="truncate max-w-[120px] text-gray-400"
+                    title={`Created by ${creatorLabel}`}
+                  >
+                    by {creatorLabel}
+                  </span>
+                </>
+              )}
 
               {/* Full Edit button – only for creator */}
               {isCreator && (

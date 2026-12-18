@@ -242,7 +242,8 @@ export const updateMeeting = async (req, res) => {
           scheduledAt: finalScheduledAt,
           redirectLink: finalRedirectLink,
           groupId,
-          createdBy: req.user.user._id,
+          // Keep the meeting's original creator so everyone sees the same name
+          createdBy: existingReminders[0]?.createdBy || req.user.user._id,
         });
 
         await agenda.schedule(finalScheduledAt, "send reminder", {

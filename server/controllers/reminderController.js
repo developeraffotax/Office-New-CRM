@@ -5,6 +5,17 @@ import agenda from "../utils/agenda.js";
 import { emitToUser } from "../utils/socketEmitter.js";
 import mongoose from "mongoose";
 
+// Adds the creator's name for display. createdBy stays a plain id because the
+// client compares it with the logged-in user to decide who can edit.
+const withCreatorName = (reminder) => {
+  const creator = reminder.createdBy;
+  return {
+    ...reminder,
+    createdBy: creator?._id ?? creator ?? null,
+    createdByName: creator?.name ?? null,
+  };
+};
+
 // Create Reminder
 export const createReminder = async (req, res) => {
   try {
@@ -697,10 +708,11 @@ export const getDueReminders = async (req, res) => {
         userId,
         isCompleted: false,
       })
+      .populate("createdBy", "name")
       .sort({ scheduledAt: -1 });
 
     const formatted = reminders.map((r) => ({
-      ...r.toObject(),
+      ...withCreatorName(r.toObject()),
       status: r.scheduledAt <= now ? "due" : "upcoming",
     }));
 
@@ -735,14 +747,13 @@ export const getRemindersByTaskId = async (req, res) => {
         isCompleted: false,
         scheduledAt: { $gte: now },
       })
+      .populate("createdBy", "name")
       .sort({ scheduledAt: -1 })
       .lean();
 
-
-  
     res.status(200).send({
       success: true,
-      reminders: reminders,
+      reminders: reminders.map(withCreatorName),
     });
   } catch (error) {
     console.log("Error occured in getRemindersByTaskId", error)

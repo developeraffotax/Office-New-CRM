@@ -12,6 +12,7 @@ import {
 } from "../../redux/slices/reminderSlice";
 import UpdateUpcomingReminderModal from "./ReminderCmps/UpdateUpcomingReminderModal";
 import DeleteUpcomingReminderModal from "./ReminderCmps/DeleteUpcomingReminderModal";
+import { getReminderCreatorLabel } from "../../utlis/reminderCreator";
 
 /* -------------------- DATE HELPERS -------------------- */
 const startOfDay = (date) => {
@@ -59,6 +60,7 @@ const getCountdownLabel = (scheduledAt, now) => {
 const ReminderNotifications = ({ setShowReminderNotificationPanel }) => {
   const dispatch = useDispatch();
   const reminders = useSelector((state) => state.reminder.reminders);
+  const auth = useSelector((state) => state.auth.auth);
   const [filter, setFilter] = useState("today");
   const [now, setNow] = useState(new Date());
 
@@ -175,6 +177,10 @@ const ReminderNotifications = ({ setShowReminderNotificationPanel }) => {
                       reminder.scheduledAt,
                       now
                     );
+                    const creatorLabel = getReminderCreatorLabel(
+                      reminder,
+                      auth?.user?.id
+                    );
 
                     return (
                       <div
@@ -275,6 +281,16 @@ const ReminderNotifications = ({ setShowReminderNotificationPanel }) => {
                             {countdown}
                           </span>
                         </div>
+
+                        {/* Creator */}
+                        {creatorLabel && (
+                          <div className="text-xs text-gray-400">
+                            Created by{" "}
+                            <span className="font-medium text-gray-500">
+                              {creatorLabel}
+                            </span>
+                          </div>
+                        )}
                       </div>
                     );
                   })}

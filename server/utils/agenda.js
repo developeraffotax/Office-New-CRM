@@ -10,7 +10,9 @@ const agenda = new Agenda({ db: { address: process.env.MONGO_URI } });
 
 agenda.define("send reminder", async (job) => {
   const { reminderId } = job.attrs.data;
-  const reminder = await Reminder.findById(reminderId).populate("userId");
+  const reminder = await Reminder.findById(reminderId)
+    .populate("userId")
+    .populate("createdBy", "name");
 
   if (!reminder || !reminder.userId) return;
 
@@ -29,6 +31,8 @@ agenda.define("send reminder", async (job) => {
     isRead: reminder.isRead,
     isCompleted: reminder.isCompleted,
     scheduledAt: reminder.scheduledAt,
+    createdBy: reminder.createdBy?._id?.toString() ?? null,
+    createdByName: reminder.createdBy?.name ?? null,
   };
 
   if (sockets && sockets.length > 0) {

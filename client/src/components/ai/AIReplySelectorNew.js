@@ -18,6 +18,12 @@ import { HiOutlineDocumentText, HiOutlineDocument } from "react-icons/hi2";
 const API_URL = `${process.env.REACT_APP_API_URL}/api/v1/ai/generate-email-replies`;
 const STORAGE_KEY = "ai_selected_project";
 
+// Voice input keeps listening through pauses. It finishes when the user clicks
+// Stop, or on its own after one of these limits.
+const VOICE_START_TIMEOUT_MS = 10 * 1000; // time allowed to start speaking
+const VOICE_SILENCE_TIMEOUT_MS = 5 * 1000; // pause allowed once speaking has begun
+const VOICE_MAX_DURATION_MS = 3 * 60 * 1000; // so the mic is never left on
+
 // Skeleton Component
 const SkeletonCard = () => (
   <div className="p-4 rounded-xl border border-slate-200 bg-white shadow-sm animate-pulse">
@@ -60,6 +66,10 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
   const recognitionRef = useRef(null);
   const voiceBasePromptRef = useRef("");
   const voiceTranscriptRef = useRef("");
+  const voiceCommittedRef = useRef(""); // heard before the browser last restarted listening
+  const voiceActiveRef = useRef(false); // false once the user or a timer ends listening
+  const voiceSilenceTimerRef = useRef(null);
+  const voiceMaxTimerRef = useRef(null);
   const voiceErrorRef = useRef(false);
   const cancelVoiceSessionRef = useRef(false);
   const generateRepliesRef = useRef(null);
@@ -138,13 +148,37 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
   useEffect(() => {
     return () => {
       cancelVoiceSessionRef.current = true;
+      clearTimeout(voiceSilenceTimerRef.current);
+      clearTimeout(voiceMaxTimerRef.current);
       recognitionRef.current?.abort();
     };
   }, []);
 
+  const clearVoiceTimers = () => {
+    clearTimeout(voiceSilenceTimerRef.current);
+    clearTimeout(voiceMaxTimerRef.current);
+  };
+
+  // Ends listening; onend then generates from whatever was heard
+  const stopVoiceInput = () => {
+    voiceActiveRef.current = false;
+    clearVoiceTimers();
+    recognitionRef.current?.stop();
+  };
+
+  const armSilenceTimer = (ms) => {
+    clearTimeout(voiceSilenceTimerRef.current);
+    voiceSilenceTimerRef.current = setTimeout(() => {
+      if (!voiceTranscriptRef.current.trim()) {
+        toast.error("No speech was detected. Please try again.");
+      }
+      stopVoiceInput();
+    }, ms);
+  };
+
   const handleVoiceInput = () => {
     if (isListening) {
-      recognitionRef.current?.stop();
+      stopVoiceInput();
       return;
     }
 
@@ -158,17 +192,37 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
 
     const recognition = new SpeechRecognition();
     recognition.lang = navigator.language || "en-US";
-    recognition.continuous = false;
+    // Android Chrome repeats earlier words in continuous mode, so there each
+    // pause ends the session and onend below starts the next one.
+    recognition.continuous = !/Android/i.test(navigator.userAgent);
     recognition.interimResults = true;
 
     voiceBasePromptRef.current = customInstructions.trim();
     voiceTranscriptRef.current = "";
+    voiceCommittedRef.current = "";
     voiceErrorRef.current = false;
     cancelVoiceSessionRef.current = false;
+    voiceActiveRef.current = true;
+
+    // Timers start once the mic is live, so the time spent on the browser's
+    // permission prompt doesn't count. onstart fires again on every restart.
+    let timersStarted = false;
+    recognition.onstart = () => {
+      if (timersStarted) return;
+      timersStarted = true;
+      armSilenceTimer(VOICE_START_TIMEOUT_MS);
+      voiceMaxTimerRef.current = setTimeout(
+        stopVoiceInput,
+        VOICE_MAX_DURATION_MS
+      );
+    };
 
     recognition.onresult = (event) => {
-      const transcript = Array.from(event.results)
+      const heard = Array.from(event.results)
         .map((result) => result[0].transcript.trim())
+        .filter(Boolean)
+        .join(" ");
+      const transcript = [voiceCommittedRef.current, heard]
         .filter(Boolean)
         .join(" ");
 
@@ -176,15 +230,22 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
       setCustomInstructions(
         [voiceBasePromptRef.current, transcript].filter(Boolean).join(" ")
       );
+      if (voiceActiveRef.current) armSilenceTimer(VOICE_SILENCE_TIMEOUT_MS);
     };
 
     recognition.onerror = (event) => {
+      if (cancelVoiceSessionRef.current) return;
+      // Silence is timed by armSilenceTimer. The browser gives up sooner, and
+      // onend then restarts it.
+      if (event.error === "no-speech") return;
+
       voiceErrorRef.current = true;
+      voiceActiveRef.current = false;
+      clearVoiceTimers();
       const messages = {
         "audio-capture": "No microphone was found.",
         "not-allowed": "Please allow microphone access to use voice input.",
         "service-not-allowed": "Speech recognition is not available.",
-        "no-speech": "No speech was detected. Please try again.",
         network: "Speech recognition failed because of a network error.",
       };
       toast.error(
@@ -193,9 +254,25 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
     };
 
     recognition.onend = () => {
-      recognitionRef.current = null;
-      if (cancelVoiceSessionRef.current) return;
+      if (cancelVoiceSessionRef.current) {
+        recognitionRef.current = null;
+        return;
+      }
 
+      if (voiceActiveRef.current) {
+        // The browser stopped at a pause; keep what was heard and carry on
+        voiceCommittedRef.current = voiceTranscriptRef.current;
+        try {
+          recognition.start();
+          return;
+        } catch (error) {
+          console.error("Failed to resume speech recognition", error);
+        }
+      }
+
+      voiceActiveRef.current = false;
+      clearVoiceTimers();
+      recognitionRef.current = null;
       setIsListening(false);
       const transcript = voiceTranscriptRef.current.trim();
       if (!transcript || voiceErrorRef.current) return;
@@ -216,6 +293,7 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
     try {
       recognition.start();
     } catch (error) {
+      voiceActiveRef.current = false;
       recognitionRef.current = null;
       setIsListening(false);
       console.error("Failed to start speech recognition", error);

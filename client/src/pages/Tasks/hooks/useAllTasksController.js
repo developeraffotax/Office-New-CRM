@@ -102,7 +102,7 @@ export function useAllTasksController() {
 
     if (isAdmin(auth)) {
       filters.push({
-        id: "taskDate",
+        id: "deadline",
         value: { type: "preset", value: "Today" },
       });
     }

@@ -267,7 +267,7 @@ const saveDate = async () => {
 
                <OutsideFilter
                 setColumnFromOutsideTable={setColumnFromOutsideTable}
-                title="taskDate"
+                title="deadline"
                 columnFilters={columnFilters}
               />
 
@@ -444,11 +444,11 @@ const saveDate = async () => {
             <hr className="border-slate-100" />
             <section className="px-4 py-3">
               <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                Task date
+                Deadline
               </h4>
               <OutsideFilter
                 setColumnFromOutsideTable={setColumnFromOutsideTable}
-                title="taskDate"
+                title="deadline"
                 columnFilters={columnFilters}
               />
             </section>

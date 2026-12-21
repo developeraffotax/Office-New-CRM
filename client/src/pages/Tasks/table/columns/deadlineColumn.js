@@ -11,17 +11,22 @@ const START_DATE_FILTERS = [
   "Yesterday",
   "Today",
   "Tomorrow",
+  "2 days later",
+  "3 days later",
   "In 7 days",
   "In 15 days",
   "In 30 Days",
   "In 60 Days",
+  "Upcoming",
 ];
 
 export const deadlineColumn = (ctx) => ({
   accessorKey: "deadline",
   header: "Deadline",
 
-  Header: ({ column }) => <StartDateHeader column={column} />,
+  Header: ({ column }) => (
+    <StartDateHeader column={column} filter={column.getFilterValue()} />
+  ),
 
   Cell: (props) => <StartDateCell {...props} ctx={ctx} />,
 
@@ -33,37 +38,52 @@ export const deadlineColumn = (ctx) => ({
 
 /* ---------------- HEADER ---------------- */
 
-const StartDateHeader = memo(({ column }) => {
+const StartDateHeader = memo(({ column, filter }) => {
   const [filterValue, setFilterValue] = useState("");
-  const [dateRange, setDateRange] = useState({ from: "", to: "" });
   const [showPopover, setShowPopover] = useState(false);
 
   const selectRef = useRef(null);
+  const rangeRef = useRef({ from: "", to: "" });
+
+  // ✅ Mirror the applied filter in the dropdown, whether it was set here
+  // or from outside the table (outside filter buttons, default filter)
+  useEffect(() => {
+    if (filter?.type === "preset") {
+      setFilterValue(filter.value);
+      setShowPopover(false);
+      rangeRef.current = { from: "", to: "" };
+    } else if (filter?.type === "range") {
+      setFilterValue("Custom Range");
+      rangeRef.current = { from: filter.from, to: filter.to };
+    } else {
+      setFilterValue("");
+      setShowPopover(false);
+      rangeRef.current = { from: "", to: "" };
+    }
+  }, [filter]);
 
   // ✅ Push filter to MRT (server-side format)
-  useEffect(() => {
-    if (filterValue === "Custom Range") {
-      if (dateRange.from && dateRange.to) {
-        column.setFilterValue({
-          type: "range",
-          from: dateRange.from,
-          to: dateRange.to,
-        });
-      }
-    } else if (filterValue) {
-      column.setFilterValue({
-        type: "preset",
-        value: filterValue,
-      });
-    } else {
-      column.setFilterValue(undefined);
-    }
-  }, [filterValue, dateRange]);
-
   const handleChange = (e) => {
     const val = e.target.value;
     setFilterValue(val);
-    setShowPopover(val === "Custom Range");
+
+    if (val === "Custom Range") {
+      setShowPopover(true);
+      return;
+    }
+
+    setShowPopover(false);
+    column.setFilterValue(val ? { type: "preset", value: val } : undefined);
+  };
+
+  const handleRangeChange = (key, val) => {
+    rangeRef.current = { ...rangeRef.current, [key]: val };
+
+    const { from, to } = rangeRef.current;
+
+    if (from && to) {
+      column.setFilterValue({ type: "range", from, to });
+    }
   };
 
   return (
@@ -73,7 +93,8 @@ const StartDateHeader = memo(({ column }) => {
         title="Clear Filter"
         onClick={() => {
           setFilterValue("");
-          setDateRange({ from: "", to: "" });
+          setShowPopover(false);
+          rangeRef.current = { from: "", to: "" };
           column.setFilterValue(undefined);
         }}
       >
@@ -100,13 +121,7 @@ const StartDateHeader = memo(({ column }) => {
       {showPopover && (
         <DateRangePopover
           anchorRef={selectRef}
-          value={dateRange}
-          onChange={(key, val) =>
-            setDateRange((p) => ({
-              ...p,
-              [key]: val,
-            }))
-          }
+          onChange={handleRangeChange}
           onClose={() => setShowPopover(false)}
         />
       )}

@@ -684,7 +684,7 @@ const AllTasksDesktop = ({ c }) => {
             <div>
               <OutsideFilter
                 setColumnFromOutsideTable={setColumnFromOutsideTable}
-                title={"taskDate"}
+                title={"deadline"}
                 columnFilters={columnFilters}
               />
             </div>

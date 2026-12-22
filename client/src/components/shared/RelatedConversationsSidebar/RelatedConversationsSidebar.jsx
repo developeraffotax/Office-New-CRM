@@ -47,6 +47,11 @@ const RelatedConversationsSidebar = ({
   const [selected, setSelected] = useState(null); // { channel: "email"|"whatsapp", data }
   const [loading, setLoading] = useState(false);
   const [isComposeOpen, setIsComposeOpen] = useState(false);
+  // Comments column: open by default where it fits beside the conversation
+  // (Tailwind xl); on smaller screens it starts hidden and opens as an overlay.
+  const [showComments, setShowComments] = useState(
+    () => typeof window === "undefined" || window.innerWidth >= 1280,
+  );
 
   const {
     auth: { user },
@@ -154,6 +159,7 @@ console.log("THE CHATS ARE ", whatsappChats)
     : selected.channel === "email"
       ? selected.data.subject || "(No subject)"
       : selected.data.profileName || selected.data.phone || "(Unknown contact)";
+  const commentsOpen = showComments && Boolean(selected);
 
   return (
     <Drawer
@@ -179,6 +185,36 @@ console.log("THE CHATS ARE ", whatsappChats)
             )}
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowComments((prev) => !prev)}
+              disabled={!selected}
+              aria-pressed={commentsOpen}
+              title={
+                !selected
+                  ? "Select a conversation to see its comments"
+                  : showComments
+                    ? "Hide comments"
+                    : "Show comments"
+              }
+              className={`
+                flex items-center gap-2 h-9 px-4
+                text-sm font-medium rounded-2xl border
+                transition-all duration-200 ease-in-out
+                disabled:opacity-50 disabled:cursor-not-allowed
+                ${
+                  commentsOpen
+                    ? "bg-orange-50 border-orange-200 text-orange-600 hover:bg-orange-100"
+                    : "bg-white border-gray-300 text-gray-600 hover:bg-gray-50 disabled:hover:bg-white"
+                }
+              `}
+            >
+              <FiMessageCircle className="text-base flex-shrink-0" />
+              <span className="hidden sm:inline font-google tracking-wide">
+                Comments
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={() => setIsComposeOpen(true)}
@@ -213,10 +249,9 @@ console.log("THE CHATS ARE ", whatsappChats)
         </div>
 
         {/* Body */}
-        <div className="flex-1 min-h-0 flex">
+        <div className="relative flex-1 min-h-0 flex">
           {/* Combined list */}
-          <div className="mini-scrollbar w-[320px] shrink-0 bg-white border-r flex flex-col min-h-0">
-            <div className="flex-1 min-h-0 overflow-y-auto">
+          <div className="mini-scrollbar w-[280px] shrink-0 bg-white border-r flex flex-col overflow-y-auto">
             {loading ? (
               <div className="h-full flex items-center justify-center">
                 <CircularProgress size={25} />
@@ -329,49 +364,6 @@ console.log("THE CHATS ARE ", whatsappChats)
                 )}
               </>
             )}
-            </div>
-
-            {/* Comments of the selected conversation */}
-            {selected && (
-              <div className="h-1/2 min-h-[260px] shrink-0 flex flex-col border-t">
-                <div className="px-4 py-3 border-b shrink-0">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                    <FiMessageCircle />
-                    Comments
-                  </div>
-                  <div className="flex items-center gap-1.5 text-xs text-gray-400 mt-1 min-w-0">
-                    {selected.channel === "email" ? (
-                      <IoMailOutline className="shrink-0 text-orange-500" />
-                    ) : (
-                      <FaWhatsapp className="shrink-0 text-green-500" />
-                    )}
-                    <span className="truncate" title={selectedTitle}>
-                      {selectedTitle}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex-1 min-h-0">
-                  {selected.channel === "email" ? (
-                    <EmailCommentList
-                      key={`email-${selected.data._id}`}
-                      embedded
-                      threadId={selected.data._id}
-                      currentUserId={user?.id}
-                      users={inboxUsers}
-                    />
-                  ) : (
-                    <WhatsappCommentList
-                      key={`whatsapp-${selected.data._id}`}
-                      embedded
-                      conversationId={selected.data._id}
-                      currentUserId={user?.id}
-                      users={inboxUsers}
-                    />
-                  )}
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Detail pane */}
@@ -407,6 +399,58 @@ console.log("THE CHATS ARE ", whatsappChats)
               </div>
             )}
           </div>
+
+          {/* Comments of the selected conversation: a column beside the
+              conversation on wide screens, an overlay on top of it below xl.
+              z-[45] keeps the overlay above the conversation's own sticky
+              bars (up to z-40) and below its dialogs and the compose window. */}
+          {commentsOpen && (
+            <div
+              className="
+                mini-scrollbar w-[340px] max-w-full shrink-0
+                bg-white border-l flex flex-col min-h-0
+                absolute inset-y-0 right-0 z-[45] shadow-xl
+                xl:static xl:z-auto xl:shadow-none
+              "
+            >
+              <div className="px-4 py-3 border-b shrink-0">
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                  <FiMessageCircle />
+                  Comments
+                </div>
+                <div className="flex items-center gap-1.5 text-xs text-gray-400 mt-1 min-w-0">
+                  {selected.channel === "email" ? (
+                    <IoMailOutline className="shrink-0 text-orange-500" />
+                  ) : (
+                    <FaWhatsapp className="shrink-0 text-green-500" />
+                  )}
+                  <span className="truncate" title={selectedTitle}>
+                    {selectedTitle}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex-1 min-h-0">
+                {selected.channel === "email" ? (
+                  <EmailCommentList
+                    key={`email-${selected.data._id}`}
+                    embedded
+                    threadId={selected.data._id}
+                    currentUserId={user?.id}
+                    users={inboxUsers}
+                  />
+                ) : (
+                  <WhatsappCommentList
+                    key={`whatsapp-${selected.data._id}`}
+                    embedded
+                    conversationId={selected.data._id}
+                    currentUserId={user?.id}
+                    users={inboxUsers}
+                  />
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Rendered inside the drawer so the drawer's focus trap allows typing */}

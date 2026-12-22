@@ -167,7 +167,7 @@ console.log("THE CHATS ARE ", whatsappChats)
       open={open}
       onClose={handleOnClose}
       PaperProps={{
-        sx: { width: { xs: "100%", sm: "90%", md: "80%", lg: "75%", xl: "70%" }, maxWidth: "1500px" },
+        sx: { width: { xs: "100%", sm: "95%", md: "92%", lg: "90%", xl: "88%" }, maxWidth: "1800px" },
       }}
     >
       <div className="h-full flex flex-col bg-gray-100">

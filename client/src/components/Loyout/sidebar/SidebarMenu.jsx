@@ -11,6 +11,9 @@ const itemBase =
 const itemBaseDense =
   "relative h-8 md:h-7 border rounded-md cursor-pointer overflow-hidden transition-all duration-100";
 
+// Sheets shown before the "View all" button.
+const SHEETS_PREVIEW_COUNT = 8;
+
 const itemState = (active, key) =>
   active === key
     ? "bg-white border-black/20"
@@ -28,6 +31,18 @@ export default function SidebarMenu({
   const [isSheetsOpen, setIsSheetsOpen] = useState(
     pathname.startsWith("/google-sheets"),
   );
+  const [showAllSheets, setShowAllSheets] = useState(false);
+
+  const sheets = items.sheets || [];
+  const hasMoreSheets = sheets.length > SHEETS_PREVIEW_COUNT;
+  // Short list: the first few sheets, plus the open sheet if it sits further down.
+  const visibleSheets =
+    showAllSheets || !hasMoreSheets
+      ? sheets
+      : sheets.filter(
+          (item, index) =>
+            index < SHEETS_PREVIEW_COUNT || item.matchPath === pathname,
+        );
 
   return (
     <div className="relative w-full pb-[5rem] flex flex-col gap-1 px-2">
@@ -130,7 +145,7 @@ export default function SidebarMenu({
 
               {isSheetsOpen && (
                 <div className="flex flex-col gap-0.5">
-                  {items.sheets.map((item) => (
+                  {visibleSheets.map((item) => (
                     <SidebarItem
                       key={item.id}
                       item={item}
@@ -140,6 +155,14 @@ export default function SidebarMenu({
                       dense
                     />
                   ))}
+                  {hasMoreSheets && (
+                    <SheetsToggle
+                      expanded={showAllSheets}
+                      total={sheets.length}
+                      onClick={() => setShowAllSheets((prev) => !prev)}
+                      compact
+                    />
+                  )}
                 </div>
               )}
             </>
@@ -167,7 +190,7 @@ export default function SidebarMenu({
 
               {isSheetsOpen && (
                 <div className="flex flex-col gap-0.5">
-                  {items.sheets.map((item) => (
+                  {visibleSheets.map((item) => (
                     <SidebarItem
                       key={item.id}
                       item={item}
@@ -176,6 +199,13 @@ export default function SidebarMenu({
                       dense
                     />
                   ))}
+                  {hasMoreSheets && (
+                    <SheetsToggle
+                      expanded={showAllSheets}
+                      total={sheets.length}
+                      onClick={() => setShowAllSheets((prev) => !prev)}
+                    />
+                  )}
                 </div>
               )}
             </>
@@ -186,6 +216,30 @@ export default function SidebarMenu({
 
 
     </div>
+  );
+}
+
+function SheetsToggle({ expanded, total, onClick, compact = false }) {
+  const label = expanded ? "Show less" : `View all (${total})`;
+
+  return (
+    <button
+      type="button"
+      title={compact ? label : undefined}
+      aria-label={compact ? label : undefined}
+      aria-expanded={expanded}
+      onClick={onClick}
+      className={`h-8 md:h-7 w-full rounded-md cursor-pointer flex items-center gap-1.5 text-[14px] font-[500] text-blue-600 hover:bg-white hover:text-blue-700 transition-colors ${
+        compact ? "justify-center px-1" : "px-2"
+      }`}
+    >
+      <IoIosArrowDown
+        className={`h-4 w-4 shrink-0 transition-transform duration-300 ${
+          expanded ? "rotate-180" : "rotate-0"
+        }`}
+      />
+      {!compact && <span className="truncate">{label}</span>}
+    </button>
   );
 }
 

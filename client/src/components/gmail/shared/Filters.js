@@ -35,6 +35,8 @@ import {
   FiCalendar,
   FiX,
   FiChevronDown,
+  FiChevronLeft,
+  FiChevronRight,
   FiLayers,
   FiMoreVertical,
 } from "react-icons/fi";
@@ -42,8 +44,6 @@ import { IoClose } from "react-icons/io5";
 import AutorenewIcon from "@mui/icons-material/Autorenew";
 import PersonPinIcon from "@mui/icons-material/PersonPin";
 import RemoveRedEyeIcon from "@mui/icons-material/RemoveRedEye";
-import ForumOutlinedIcon from "@mui/icons-material/ForumOutlined";
-import ForumIcon from "@mui/icons-material/Forum";
 
 import ManageCategoriesModal from "../categories/ManageCategoriesModal";
 import InboxUserTabs from "./ui/InboxUserTabs";
@@ -473,36 +473,6 @@ export default function Filters({
               sx={{ height: 24, alignSelf: "center" }}
             />
 
-            {/* Toggle All Conversations visibility */}
-            {isAdmin && (
-              <ToggleButton
-                value="all"
-                size="small"
-                selected={visibleTabs.includes("all")}
-                onChange={() => toggleTab("all")}
-                title="All Conversations"
-                color="primary"
-                sx={{
-                  border: "none",
-                  borderRadius: "8px",
-                }}
-              >
-                {visibleTabs.includes("all") ? (
-                  <ForumIcon fontSize="small" /> // or change icon if you want
-                ) : (
-                  <ForumOutlinedIcon fontSize="small" />
-                )}
-              </ToggleButton>
-            )}
-
-            {isAdmin && (
-              <Divider
-                orientation="vertical"
-                flexItem
-                sx={{ height: 24, alignSelf: "center" }}
-              />
-            )}
-
             <ToggleButton
               value="starred"
               size="small"
@@ -751,44 +721,78 @@ export default function Filters({
         </Stack>
 
         {isInboxUserTabs && hasPermission && (
-          <div className="w-full animate-pop mt-3   ">
-            <InboxUserTabs
-              droppableId="inbox_users"
-              users={team.filter((u) => visibleTabs.includes(u._id))}
-              showAll={isAdmin && visibleTabs.includes("all")}
-              showUnassigned={
-                (isAdmin || hasUnassignedPermission) &&
-                visibleTabs.includes("unassigned")
-              }
-              activeValue={filters.userId || ""}
-              // showAll={true}
-              onChange={(userId) =>
-                setFilters({
-                  userId,
-                  page: 1,
-                })
-              }
-              getLabelFn={(user) => user.name}
-              getCountFn={(user) => {
-                if (!inboxStats) return 0;
+          <div className="w-full animate-pop mt-3 flex items-center">
+            {/* Toggle All Conversations tab visibility */}
+            {isAdmin && (
+              <>
+                <Tooltip
+                  title={
+                    visibleTabs.includes("all")
+                      ? "Hide All tab"
+                      : "Show All tab"
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleTab("all")}
+                    aria-label={
+                      visibleTabs.includes("all")
+                        ? "Hide All tab"
+                        : "Show All tab"
+                    }
+                    aria-pressed={visibleTabs.includes("all")}
+                    className="flex-shrink-0 flex items-center justify-center w-4 h-6 rounded text-gray-400 hover:text-blue-600 hover:bg-gray-100 transition-colors outline-none"
+                  >
+                    {visibleTabs.includes("all") ? (
+                      <FiChevronLeft size={14} />
+                    ) : (
+                      <FiChevronRight size={14} />
+                    )}
+                  </button>
+                </Tooltip>
+                <span className="flex-shrink-0 w-px h-4 bg-gray-200 mx-1" />
+              </>
+            )}
 
-                // ALL TAB
-                if (user === "all") {
-                  return inboxStats.allCount || 0;
+            <div className="flex-1 min-w-0">
+              <InboxUserTabs
+                droppableId="inbox_users"
+                users={team.filter((u) => visibleTabs.includes(u._id))}
+                showAll={isAdmin && visibleTabs.includes("all")}
+                showUnassigned={
+                  (isAdmin || hasUnassignedPermission) &&
+                  visibleTabs.includes("unassigned")
                 }
-
-                // UNASSIGNED
-                if (user === "unassigned") {
-                  return inboxStats.unassignedCount || 0;
+                activeValue={filters.userId || ""}
+                // showAll={true}
+                onChange={(userId) =>
+                  setFilters({
+                    userId,
+                    page: 1,
+                  })
                 }
+                getLabelFn={(user) => user.name}
+                getCountFn={(user) => {
+                  if (!inboxStats) return 0;
 
-                const found = inboxStats.userCounts?.find(
-                  (u) => u.userId === user._id,
-                );
+                  // ALL TAB
+                  if (user === "all") {
+                    return inboxStats.allCount || 0;
+                  }
 
-                return found?.count || 0;
-              }}
-            />
+                  // UNASSIGNED
+                  if (user === "unassigned") {
+                    return inboxStats.unassignedCount || 0;
+                  }
+
+                  const found = inboxStats.userCounts?.find(
+                    (u) => u.userId === user._id,
+                  );
+
+                  return found?.count || 0;
+                }}
+              />
+            </div>
           </div>
         )}
 

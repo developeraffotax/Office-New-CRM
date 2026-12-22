@@ -13,9 +13,11 @@ export default function SidebarDesktop(props) {
     setIsSettingsOpen,
   } = props;
 
+  // The aside's bottom padding (pb-11) reserves room for the collapse button
+  // pinned at the bottom, so the scrolling menu never runs underneath it.
   return (
     <aside
-  className={`zoom-out relative hidden md:flex h-full py-2 bg-[#f9f9f9] border-r transition-[width] duration-200 ease-in-out ${
+  className={`zoom-out relative hidden md:flex h-full pt-2 pb-11 bg-[#f9f9f9] border-r transition-[width] duration-200 ease-in-out ${
     hide ? "w-[5rem]" : "w-[12rem]"
   }`}
 >

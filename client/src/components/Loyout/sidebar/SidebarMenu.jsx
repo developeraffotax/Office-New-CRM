@@ -45,7 +45,7 @@ export default function SidebarMenu({
         );
 
   return (
-    <div className="relative w-full pb-[5rem] flex flex-col gap-1 px-2">
+    <div className="relative w-full pb-[8rem] md:pb-[5rem] flex flex-col gap-1 px-2">
       {items.main.map((item) => (
         <SidebarItem
           key={item.id}

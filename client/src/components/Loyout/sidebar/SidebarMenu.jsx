@@ -7,6 +7,10 @@ import { LuFileSpreadsheet } from "react-icons/lu";
 const itemBase =
   "relative h-[2.2rem] border rounded-lg cursor-pointer overflow-hidden transition-all duration-100";
 
+// Compact rows for long lists (sheets): 24px on desktop, 32px in the touch drawer.
+const itemBaseDense =
+  "relative h-8 md:h-6 border rounded-md cursor-pointer overflow-hidden transition-all duration-100";
+
 const itemState = (active, key) =>
   active === key
     ? "bg-white border-black/20"
@@ -124,16 +128,20 @@ export default function SidebarMenu({
                 <LuFileSpreadsheet className="h-5 w-5 text-gray-900" />
               </button>
 
-              {isSheetsOpen &&
-                items.sheets.map((item) => (
-                  <SidebarItem
-                    key={item.id}
-                    item={item}
-                    active={active}
-                    onNavigate={onNavigate}
-                    compact
-                  />
-                ))}
+              {isSheetsOpen && (
+                <div className="flex flex-col gap-0.5">
+                  {items.sheets.map((item) => (
+                    <SidebarItem
+                      key={item.id}
+                      item={item}
+                      active={active}
+                      onNavigate={onNavigate}
+                      compact
+                      dense
+                    />
+                  ))}
+                </div>
+              )}
             </>
           ) : (
             <>
@@ -158,13 +166,14 @@ export default function SidebarMenu({
               </button>
 
               {isSheetsOpen && (
-                <div className="flex flex-col gap-1">
+                <div className="flex flex-col gap-0.5">
                   {items.sheets.map((item) => (
                     <SidebarItem
                       key={item.id}
                       item={item}
                       active={active}
                       onNavigate={onNavigate}
+                      dense
                     />
                   ))}
                 </div>
@@ -180,7 +189,13 @@ export default function SidebarMenu({
   );
 }
 
-function SidebarItem({ item, active, onNavigate, compact = false }) {
+function SidebarItem({
+  item,
+  active,
+  onNavigate,
+  compact = false,
+  dense = false,
+}) {
   const { pathname } = useLocation();
   const Icon = item.icon;
 
@@ -196,27 +211,33 @@ function SidebarItem({ item, active, onNavigate, compact = false }) {
   return (
     <button
       type="button"
-      title={compact ? item.label : undefined}
+      title={compact || dense ? item.label : undefined}
       aria-label={compact ? item.label : undefined}
-      className={`${itemBase} ${itemState(currentActive, item.activeKey)} w-full text-left ${
+      className={`${dense ? itemBaseDense : itemBase} ${itemState(currentActive, item.activeKey)} w-full text-left ${
         item.dimmed ? "opacity-60" : ""
       }`}
       onClick={() => onNavigate(item)}
     >
       <div
         className={`relative w-full h-full flex items-center z-30 bg-transparent ${isActive ? "text-black" : "text-gray-700"} ${
-          compact ? "justify-center px-1" : "justify-between px-3"
+          compact
+            ? "justify-center px-1"
+            : dense
+              ? "justify-between px-2"
+              : "justify-between px-3"
         }`}
       >
         <span
           className={`flex items-center min-w-0 ${
-            compact ? "justify-center" : "gap-2"
+            compact ? "justify-center" : dense ? "gap-1.5" : "gap-2"
           }`}
         >
-          <Icon className="h-5 w-5 shrink-0" />
+          <Icon className={`${dense ? "h-3.5 w-3.5" : "h-5 w-5"} shrink-0`} />
 
           {!compact && (
-            <span className={`text-[14px] font-[500] truncate `}>
+            <span
+              className={`${dense ? "text-[13px]" : "text-[14px]"} font-[500] truncate`}
+            >
               {item.label}
             </span>
           )}

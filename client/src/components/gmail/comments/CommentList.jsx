@@ -15,6 +15,8 @@ export default function CommentList({
   users,
   anchored = false,
   maxHeight = 480,
+  // Fills its parent with no header / close button (Lead & Ticket sidebar)
+  embedded = false,
 }) {
   const isMobile = useIsMobile();
 
@@ -29,11 +31,11 @@ export default function CommentList({
 
   const { offset, isDragging, handlers } = useSwipeToClose({
     onClose,
-    enabled: isMobile && !anchored,
+    enabled: isMobile && !anchored && !embedded,
     threshold: 110,
   });
 
-  useEscapeKey(() => threadId && onClose());
+  useEscapeKey(() => threadId && onClose(), !embedded);
 
   useEffect(() => {
     if (threadId) fetchComments("initial");
@@ -92,6 +94,7 @@ export default function CommentList({
   const panelBody = (
     <>
       {/* Header */}
+      {!embedded && (
       <div className="flex-shrink-0 px-3 py-2 flex items-center justify-between border-b border-slate-200 bg-white">
         <div className="flex items-center gap-2 min-w-0">
           <div className="flex h-5 w-5 items-center justify-center rounded bg-slate-800 text-white flex-shrink-0">
@@ -113,6 +116,7 @@ export default function CommentList({
           <FiX size={15} />
         </button>
       </div>
+      )}
 
       {/* Comments list */}
       <div
@@ -145,10 +149,25 @@ export default function CommentList({
 
       {/* Input */}
       <div className="flex-shrink-0 border-t border-slate-200 bg-slate-50/80">
-        <CommentForm threadId={threadId} onAddComment={handleAddComment} loading={sending} users={users} />
+        <CommentForm
+          threadId={threadId}
+          onAddComment={handleAddComment}
+          loading={sending}
+          users={users}
+          autoFocus={!embedded}
+        />
       </div>
     </>
   );
+
+  // ---- Embedded panel ----
+  if (embedded) {
+    return (
+      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-white font-inter">
+        {panelBody}
+      </div>
+    );
+  }
 
   // ---- Anchored popover (desktop) ----
   if (anchored && !isMobile) {

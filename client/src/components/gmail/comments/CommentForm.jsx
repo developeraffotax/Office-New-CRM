@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { FiSend, FiLoader, FiAtSign } from "react-icons/fi";
 import { useSelector } from "react-redux";
 
-export default function CommentForm({ threadId, onAddComment, loading, users = [] }) {
+export default function CommentForm({ threadId, onAddComment, loading, users = [], autoFocus = true }) {
   const [content, setContent] = useState("");
   const [mentions, setMentions] = useState([]);
   const [showMentions, setShowMentions] = useState(false);
@@ -31,7 +31,8 @@ export default function CommentForm({ threadId, onAddComment, loading, users = [
   }, [mentionFilter]);
 
   useEffect(() => {
-    textareaRef?.current?.focus();
+    if (autoFocus) textareaRef?.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleTextChange = (e) => {

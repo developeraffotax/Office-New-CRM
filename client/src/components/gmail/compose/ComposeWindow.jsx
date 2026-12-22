@@ -23,8 +23,9 @@ import { useGetTemplatesQuery } from "../../../redux/api/templatesApi";
  *  - onClose: () => void
  *  - companyName: string (passed straight through to the backend)
  *  - onSent: (data) => void
+ *  - leadId / ticketId: optional, links the new thread to that lead / ticket
  */
-export default function ComposeWindow({ open, onClose, companyName, onSent }) {
+export default function ComposeWindow({ open, onClose, companyName, onSent, leadId, ticketId }) {
   const ui = useComposeUIState();
   const [error, setError] = useState("");
   const [templateId, setTemplateId] = useState("");
@@ -47,7 +48,7 @@ export default function ComposeWindow({ open, onClose, companyName, onSent }) {
     send,
     loading: sending,
     setSignature,
-  } = useEmailCompose({ companyName });
+  } = useEmailCompose({ companyName, leadId, ticketId });
 
   const mainRef = useRef(null);
   const bodyRef = useRef(null);

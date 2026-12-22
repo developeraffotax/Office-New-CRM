@@ -24,7 +24,9 @@ const makeFileId = (file) =>
 
 /* ---------- hook ---------- */
 
-export function useEmailCompose({ companyName }) {
+// leadId / ticketId are optional: pass one when composing from a lead or a
+// ticket and the new thread is saved already linked to it.
+export function useEmailCompose({ companyName, leadId, ticketId }) {
   const [to, setTo] = useState([]);
   const [cc, setCc] = useState([]);
   const [bcc, setBcc] = useState([]);
@@ -102,6 +104,8 @@ export function useEmailCompose({ companyName }) {
           subject,
           html: finalMessage,
           attachments,
+          leadId: leadId || undefined,
+          ticketId: ticketId || undefined,
         }
       );
 

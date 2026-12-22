@@ -23,8 +23,9 @@ import SignaturePopover from "./components/SignaturePopover";
  *  - onClose: () => void
  *  - companyName: string
  *  - onSent: (data) => void
+ *  - leadId / ticketId: optional, links the new thread to that lead / ticket
  */
-export default function ComposeMobile({ open, onClose, companyName, onSent }) {
+export default function ComposeMobile({ open, onClose, companyName, onSent, leadId, ticketId }) {
   const ui = useComposeUIState();
   const [error, setError] = useState("");
   const [templateId, setTemplateId] = useState("");
@@ -47,7 +48,7 @@ export default function ComposeMobile({ open, onClose, companyName, onSent }) {
     send,
     loading: sending,
     setSignature,
-  } = useEmailCompose({ companyName });
+  } = useEmailCompose({ companyName, leadId, ticketId });
 
   const bodyRef = useRef(null);
   const fileInputRef = useRef(null);

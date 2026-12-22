@@ -1,10 +1,11 @@
+import mongoose from "mongoose";
 import { getGmailClient } from "../services/gmail.service.js";
 import ticketActivityModel from "../../models/ticketActivityModel.js";
 import { saveEmailMessage } from "../utils/saveEmailMessage.js";
 import { updateTicketAfterEmail } from "../utils/buildGmailReply.js";
 import { buildGmailSend } from "../utils/buildGmailSend.js";
 import { saveEmailThread } from "../utils/saveEmailThread.js";
-import { logThreadEvent } from "../services/threadActivity.service.js";
+import { logThreadActivity, logThreadEvent } from "../services/threadActivity.service.js";
 
 export async function sendEmail(req, res) {
   try {
@@ -22,6 +23,11 @@ export async function sendEmail(req, res) {
       attachments,
 
       jobHolder,
+
+      // Sent when the email is composed from a lead / ticket, so the new
+      // thread is linked to it straight away
+      leadId,
+      ticketId,
     } = req.body;
 
     if (!to) {
@@ -40,6 +46,10 @@ export async function sendEmail(req, res) {
 
     const userName = req.user.user.name;
     const userId = req.user.user._id;
+
+    const links = {};
+    if (leadId && mongoose.Types.ObjectId.isValid(leadId)) links.leadId = leadId;
+    if (ticketId && mongoose.Types.ObjectId.isValid(ticketId)) links.ticketId = ticketId;
 
     // Get Gmail client
     const gmail = await getGmailClient(companyName);
@@ -69,15 +79,17 @@ export async function sendEmail(req, res) {
       gmailMessageId: response?.data?.id,
       userName,
       companyName,
-      sentFrom: "CRM-Inbox",
+      sentFrom: links.ticketId ? "CRM-Tickets" : "CRM-Inbox",
       interactionType: "initial",
     });
 
     // Save thread reference
-    await saveEmailThread({
+    const thread = await saveEmailThread({
       threadId: response?.data?.threadId,
       userId,
       companyName,
+      subject,
+      ...links,
     });
 
     // Must run after saveEmailThread, the EmailThread has to exist
@@ -88,6 +100,13 @@ export async function sendEmail(req, res) {
       performedBy: userId,
       metadata: { gmailMessageId: response?.data?.id, to, subject },
     });
+
+    // Same timeline entry as linking a lead / ticket from the Inbox
+    if (thread && Object.keys(links).length > 0) {
+      await logThreadActivity({ _id: thread._id }, links, userId, {
+        source: "compose",
+      });
+    }
 
     res.status(200).json({
       success: true,

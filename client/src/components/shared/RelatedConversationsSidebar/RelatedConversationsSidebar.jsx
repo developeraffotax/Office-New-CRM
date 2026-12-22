@@ -11,14 +11,25 @@ import {
   IoMailOpenOutline,
 } from "react-icons/io5";
 import { FaWhatsapp } from "react-icons/fa";
+import { FiMessageCircle } from "react-icons/fi";
+import { MdOutlineCreate } from "react-icons/md";
+import { useSelector } from "react-redux";
 
 import Thread from "../../gmail/thread/Thread";
 import ChatWindow from "../../whatsapp/chat/ChatWindow/ChatWindow"; // adjust to real path/props
+import ComposeWindow from "../../gmail/compose/ComposeWindow";
+import ComposeMobile from "../../gmail/compose/ComposeMobile";
+import EmailCommentList from "../../gmail/comments/CommentList";
+import WhatsappCommentList from "../../whatsapp/comments/CommentList";
+import { useIsMobile } from "../../gmail/hooks/useIsMobile";
 import { useGetInboxUsersQuery } from "../../../redux/api/inboxUserApi";
 
 const API_URL = process.env.REACT_APP_API_URL;
 const MAILBOX_URL = `${API_URL}/api/v1/gmail/get-mailbox`;
 const CHATS_URL = `${API_URL}/api/v1/whatsapp/conversations`; // swap for your real endpoint
+
+// Mailboxes the server can send from (see getGmailClient on the server)
+const MAILBOXES = ["affotax", "outsource"];
 
 /**
  * type: "ticket" | "lead"
@@ -35,8 +46,17 @@ const RelatedConversationsSidebar = ({
   const [whatsappChats, setWhatsappChats] = useState([]);
   const [selected, setSelected] = useState(null); // { channel: "email"|"whatsapp", data }
   const [loading, setLoading] = useState(false);
+  const [isComposeOpen, setIsComposeOpen] = useState(false);
+
+  const {
+    auth: { user },
+  } = useSelector((state) => state.auth);
+
+  const isMobile = useIsMobile();
+  const Compose = isMobile ? ComposeMobile : ComposeWindow;
 
   const filterKey = type === "lead" ? "leadId" : "ticketId";
+  const canCompose = Boolean(id) && MAILBOXES.includes(companyName);
 
     
     const {
@@ -49,7 +69,8 @@ const RelatedConversationsSidebar = ({
   
 console.log("THE CHATS ARE ", whatsappChats)
 
-  const fetchAll = async () => {
+  // selectThreadId: Gmail thread id to select once loaded (a just-sent email)
+  const fetchAll = async (selectThreadId) => {
     if (!id) return;
     setLoading(true);
 
@@ -73,6 +94,10 @@ console.log("THE CHATS ARE ", whatsappChats)
       setWhatsappChats(chats);
 
       setSelected((prev) => {
+        const composed =
+          selectThreadId && threads.find((t) => t.threadId === selectThreadId);
+        if (composed) return { channel: "email", data: composed };
+
         if (prev) {
           const stillThere =
             prev.channel === "email"
@@ -100,7 +125,19 @@ console.log("THE CHATS ARE ", whatsappChats)
   }, [open, id]);
 
 
-  const handleOnClose = () => {
+  // The compose window (and its draft) must not carry over to the next lead / ticket
+  useEffect(() => {
+    if (!open) setIsComposeOpen(false);
+  }, [open]);
+
+  const handleOnClose = (event, reason) => {
+    // Escape closes the compose window first, not the whole drawer. The drawer
+    // swallows the key event, so the compose window never sees it itself.
+    if (reason === "escapeKeyDown" && isComposeOpen) {
+      setIsComposeOpen(false);
+      return;
+    }
+
     setEmailThreads([]);
       setWhatsappChats([]);
       setSelected(null);
@@ -110,6 +147,13 @@ console.log("THE CHATS ARE ", whatsappChats)
  
 
   const totalCount = emailThreads.length + whatsappChats.length;
+
+  const entityLabel = type === "lead" ? "lead" : "ticket";
+  const selectedTitle = !selected
+    ? ""
+    : selected.channel === "email"
+      ? selected.data.subject || "(No subject)"
+      : selected.data.profileName || selected.data.phone || "(Unknown contact)";
 
   return (
     <Drawer
@@ -134,15 +178,45 @@ console.log("THE CHATS ARE ", whatsappChats)
               </span>
             )}
           </div>
-          <IconButton onClick={onClose}>
-            <IoClose />
-          </IconButton>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsComposeOpen(true)}
+              disabled={!canCompose}
+              title={
+                canCompose
+                  ? `New email, linked to this ${entityLabel}`
+                  : type === "lead"
+                    ? "Set the lead's brand to Affotax or Outsource to send an email"
+                    : "This ticket has no company mailbox to send from"
+              }
+              className="
+                flex items-center gap-2 h-9 px-4
+                bg-[#C2E7FF] hover:bg-[#B3D7EF] text-[#001D35]
+                text-sm font-medium rounded-2xl
+                shadow-sm hover:shadow-md
+                transition-all duration-200 ease-in-out
+                disabled:opacity-50 disabled:cursor-not-allowed
+                disabled:hover:bg-[#C2E7FF] disabled:hover:shadow-sm
+              "
+            >
+              <MdOutlineCreate className="text-lg flex-shrink-0" />
+              <span className="hidden sm:inline font-google tracking-wide">
+                Compose
+              </span>
+            </button>
+
+            <IconButton onClick={onClose}>
+              <IoClose />
+            </IconButton>
+          </div>
         </div>
 
         {/* Body */}
         <div className="flex-1 min-h-0 flex">
           {/* Combined list */}
-          <div className="w-[280px] shrink-0 bg-white border-r flex flex-col overflow-y-auto">
+          <div className="w-[320px] shrink-0 bg-white border-r flex flex-col min-h-0">
+            <div className="flex-1 min-h-0 overflow-y-auto">
             {loading ? (
               <div className="h-full flex items-center justify-center">
                 <CircularProgress size={25} />
@@ -255,6 +329,49 @@ console.log("THE CHATS ARE ", whatsappChats)
                 )}
               </>
             )}
+            </div>
+
+            {/* Comments of the selected conversation */}
+            {selected && (
+              <div className="h-1/2 min-h-[260px] shrink-0 flex flex-col border-t">
+                <div className="px-4 py-3 border-b shrink-0">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    <FiMessageCircle />
+                    Comments
+                  </div>
+                  <div className="flex items-center gap-1.5 text-xs text-gray-400 mt-1 min-w-0">
+                    {selected.channel === "email" ? (
+                      <IoMailOutline className="shrink-0 text-orange-500" />
+                    ) : (
+                      <FaWhatsapp className="shrink-0 text-green-500" />
+                    )}
+                    <span className="truncate" title={selectedTitle}>
+                      {selectedTitle}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex-1 min-h-0">
+                  {selected.channel === "email" ? (
+                    <EmailCommentList
+                      key={`email-${selected.data._id}`}
+                      embedded
+                      threadId={selected.data._id}
+                      currentUserId={user?.id}
+                      users={inboxUsers}
+                    />
+                  ) : (
+                    <WhatsappCommentList
+                      key={`whatsapp-${selected.data._id}`}
+                      embedded
+                      conversationId={selected.data._id}
+                      currentUserId={user?.id}
+                      users={inboxUsers}
+                    />
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Detail pane */}
@@ -291,6 +408,18 @@ console.log("THE CHATS ARE ", whatsappChats)
             )}
           </div>
         </div>
+
+        {/* Rendered inside the drawer so the drawer's focus trap allows typing */}
+        {canCompose && (
+          <Compose
+            open={isComposeOpen}
+            onClose={() => setIsComposeOpen(false)}
+            companyName={companyName}
+            leadId={type === "lead" ? id : undefined}
+            ticketId={type === "lead" ? undefined : id}
+            onSent={(res) => fetchAll(res?.data?.threadId)}
+          />
+        )}
       </div>
     </Drawer>
   );

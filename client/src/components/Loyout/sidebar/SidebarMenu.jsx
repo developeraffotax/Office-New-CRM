@@ -7,9 +7,9 @@ import { LuFileSpreadsheet } from "react-icons/lu";
 const itemBase =
   "relative h-[2.2rem] border rounded-lg cursor-pointer overflow-hidden transition-all duration-100";
 
-// Compact rows for long lists (sheets): 24px on desktop, 32px in the touch drawer.
+// Compact rows for long lists (sheets): 28px on desktop, 32px in the touch drawer.
 const itemBaseDense =
-  "relative h-8 md:h-6 border rounded-md cursor-pointer overflow-hidden transition-all duration-100";
+  "relative h-8 md:h-7 border rounded-md cursor-pointer overflow-hidden transition-all duration-100";
 
 const itemState = (active, key) =>
   active === key
@@ -232,12 +232,10 @@ function SidebarItem({
             compact ? "justify-center" : dense ? "gap-1.5" : "gap-2"
           }`}
         >
-          <Icon className={`${dense ? "h-3.5 w-3.5" : "h-5 w-5"} shrink-0`} />
+          <Icon className={`${dense ? "h-4 w-4" : "h-5 w-5"} shrink-0`} />
 
           {!compact && (
-            <span
-              className={`${dense ? "text-[13px]" : "text-[14px]"} font-[500] truncate`}
-            >
+            <span className="text-[14px] font-[500] truncate">
               {item.label}
             </span>
           )}

@@ -4,6 +4,11 @@ import { IoIosArrowDown } from "react-icons/io";
 import { RiSettings4Fill } from "react-icons/ri";
 import { LuFileSpreadsheet } from "react-icons/lu";
 
+// Every row keeps its icon in one 20px column that starts 13px from the row's
+// left edge (1px border + px-3 on bordered rows, px-[13px] on borderless ones),
+// followed by an 8px gap before the label. Smaller icons are centred in it.
+const iconSlot = "w-5 flex items-center justify-center shrink-0";
+
 const itemBase =
   "relative h-[2.2rem] border rounded-lg cursor-pointer overflow-hidden transition-all duration-100";
 
@@ -81,14 +86,14 @@ export default function SidebarMenu({
             <>
               <button
                 type="button"
-                className={`text-[14px] font-semibold px-4 py-2 flex items-center justify-between transition-all rounded-lg cursor-pointer ${
+                className={`text-[14px] font-semibold px-[13px] py-2 flex items-center justify-between transition-all rounded-lg cursor-pointer ${
                   isSettingsOpen
                     ? "bg-white border-black/20"
                   : "hover:bg-white hover:border-black/20 border-transparent"
                 }`}
                 onClick={() => setIsSettingsOpen((prev) => !prev)}
               >
-                <span className="flex items-center gap-1">
+                <span className="flex items-center gap-2">
                   <RiSettings4Fill className="h-5 w-5 text-gray-900" />
                   <span>Settings</span>
                 </span>
@@ -170,14 +175,14 @@ export default function SidebarMenu({
             <>
               <button
                 type="button"
-                className={`text-[14px] font-semibold px-4 py-2 flex items-center justify-between transition-all rounded-lg cursor-pointer ${
+                className={`text-[14px] font-semibold px-[13px] py-2 flex items-center justify-between transition-all rounded-lg cursor-pointer ${
                   isSheetsOpen
                     ? "bg-white border-black/20"
                     : "hover:bg-white hover:border-black/20 border-transparent"
                 }`}
                 onClick={() => setIsSheetsOpen((prev) => !prev)}
               >
-                <span className="flex items-center gap-1">
+                <span className="flex items-center gap-2">
                   <LuFileSpreadsheet className="h-5 w-5 text-gray-900" />
                   <span>Sheets</span>
                 </span>
@@ -229,15 +234,17 @@ function SheetsToggle({ expanded, total, onClick, compact = false }) {
       aria-label={compact ? label : undefined}
       aria-expanded={expanded}
       onClick={onClick}
-      className={`h-8 md:h-7 w-full rounded-md cursor-pointer flex items-center gap-1.5 text-[14px] font-[500] text-blue-600 hover:bg-white hover:text-blue-700 transition-colors ${
-        compact ? "justify-center px-1" : "px-2"
+      className={`h-8 md:h-7 w-full rounded-md cursor-pointer flex items-center gap-2 text-[14px] font-[500] text-blue-600 hover:bg-white hover:text-blue-700 transition-colors ${
+        compact ? "justify-center px-1" : "px-[13px]"
       }`}
     >
-      <IoIosArrowDown
-        className={`h-4 w-4 shrink-0 transition-transform duration-300 ${
-          expanded ? "rotate-180" : "rotate-0"
-        }`}
-      />
+      <span className={iconSlot}>
+        <IoIosArrowDown
+          className={`h-4 w-4 transition-transform duration-300 ${
+            expanded ? "rotate-180" : "rotate-0"
+          }`}
+        />
+      </span>
       {!compact && <span className="truncate">{label}</span>}
     </button>
   );
@@ -274,19 +281,17 @@ function SidebarItem({
     >
       <div
         className={`relative w-full h-full flex items-center z-30 bg-transparent ${isActive ? "text-black" : "text-gray-700"} ${
-          compact
-            ? "justify-center px-1"
-            : dense
-              ? "justify-between px-2"
-              : "justify-between px-3"
+          compact ? "justify-center px-1" : "justify-between px-3"
         }`}
       >
         <span
           className={`flex items-center min-w-0 ${
-            compact ? "justify-center" : dense ? "gap-1.5" : "gap-2"
+            compact ? "justify-center" : "gap-2"
           }`}
         >
-          <Icon className={`${dense ? "h-4 w-4" : "h-5 w-5"} shrink-0`} />
+          <span className={iconSlot}>
+            <Icon className={dense ? "h-4 w-4" : "h-5 w-5"} />
+          </span>
 
           {!compact && (
             <span className="text-[14px] font-[500] truncate">

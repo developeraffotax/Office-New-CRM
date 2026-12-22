@@ -156,6 +156,34 @@ input::-webkit-inner-spin-button {
   border-radius: 1rem;
 }
 
+/* Thin gray scrollbar, for the element and everything inside it */
+.mini-scrollbar::-webkit-scrollbar,
+.mini-scrollbar *::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+.mini-scrollbar::-webkit-scrollbar-track,
+.mini-scrollbar *::-webkit-scrollbar-track {
+  background: transparent;
+}
+.mini-scrollbar::-webkit-scrollbar-thumb,
+.mini-scrollbar *::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 1rem;
+}
+.mini-scrollbar::-webkit-scrollbar-thumb:hover,
+.mini-scrollbar *::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+/* Firefox has no ::-webkit-scrollbar */
+@supports not selector(::-webkit-scrollbar) {
+  .mini-scrollbar,
+  .mini-scrollbar * {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+}
+
 .allMessages::-webkit-scrollbar {
   width: 0.4rem;
 }

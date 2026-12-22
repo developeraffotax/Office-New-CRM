@@ -215,8 +215,8 @@ console.log("THE CHATS ARE ", whatsappChats)
         {/* Body */}
         <div className="flex-1 min-h-0 flex">
           {/* Combined list */}
-          <div className="w-[320px] shrink-0 bg-white border-r flex flex-col min-h-0">
-            <div className="flex-1 min-h-0 overflow-y-auto">
+          <div className="mini-scrollbar w-[320px] shrink-0 bg-gray-100 border-r flex flex-col min-h-0">
+            <div className="flex-1 min-h-0 overflow-y-auto bg-white border-b border-gray-300">
             {loading ? (
               <div className="h-full flex items-center justify-center">
                 <CircularProgress size={25} />
@@ -331,15 +331,18 @@ console.log("THE CHATS ARE ", whatsappChats)
             )}
             </div>
 
-            {/* Comments of the selected conversation */}
+            {/* Comments of the selected conversation: its own panel, set apart
+                from the conversation list by a gray gap */}
             {selected && (
-              <div className="h-1/2 min-h-[260px] shrink-0 flex flex-col border-t">
-                <div className="px-4 py-3 border-b shrink-0">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                    <FiMessageCircle />
+              <div className="h-1/2 min-h-[260px] shrink-0 mt-2.5 flex flex-col bg-white border-t border-gray-300 shadow-[0_-3px_10px_rgba(15,23,42,0.07)]">
+                <div className="px-4 py-3 border-b border-gray-200 bg-slate-100 shrink-0">
+                  <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-800">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-800 text-white">
+                      <FiMessageCircle size={12} />
+                    </span>
                     Comments
                   </div>
-                  <div className="flex items-center gap-1.5 text-xs text-gray-400 mt-1 min-w-0">
+                  <div className="flex items-center gap-1.5 text-xs text-gray-500 mt-1.5 min-w-0">
                     {selected.channel === "email" ? (
                       <IoMailOutline className="shrink-0 text-orange-500" />
                     ) : (

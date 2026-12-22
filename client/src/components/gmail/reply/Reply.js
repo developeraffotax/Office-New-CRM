@@ -49,7 +49,7 @@ export default function Reply({
   const [inputValue, setInputValue] = useState("");
 
   // States to control visibility of CC and BCC fields
-  const [showCcField, setShowCcField] = useState(false);
+  const [showCcField, setShowCcField] = useState(mode === "replyAll");
   const [showBccField, setShowBccField] = useState(false);
 
 
@@ -79,11 +79,18 @@ export default function Reply({
   }, []);
 
  
+  // Cc shows for Reply All and hides for Reply. In Reply mode the "Cc" link
+  // next to To still opens it by hand.
   useEffect(() => {
-    if (mode === "replyAll") {
-      setShowCcField(true);
-    }
-  }, [mode, cc]);
+    setShowCcField(mode === "replyAll");
+  }, [mode]);
+
+  // Removing the Cc line from a Reply All turns it into a plain Reply.
+  const closeCcField = () => {
+    setShowCcField(false);
+    setCc([]);
+    if (mode === "replyAll") setMode("reply");
+  };
 
 
 
@@ -206,12 +213,7 @@ export default function Reply({
           {showCcField && (
             <div className="flex items-center text-sm  py-1 animate-pop ">
               <EmailChipInput label="Cc" values={cc} setValues={setCc} />
-              <button
-                onClick={() => {
-                  setShowCcField(false);
-                  setCc(undefined);
-                }}
-              >
+              <button type="button" onClick={closeCcField}>
                 <IoClose className="text-gray-400 hover:text-red-500" />
               </button>
             </div>

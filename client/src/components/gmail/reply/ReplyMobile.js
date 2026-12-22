@@ -43,7 +43,7 @@ export default function ReplyMobile({
   const [templates, setTemplates] = useState([]);
   const [templateId, setTemplateId] = useState("");
 
-  const [showCcField, setShowCcField] = useState(false);
+  const [showCcField, setShowCcField] = useState(mode === "replyAll");
   const [showBccField, setShowBccField] = useState(false);
   const [showAiSuggestions, setShowAiSuggestions] = useState(false);
 
@@ -56,11 +56,18 @@ export default function ReplyMobile({
       .then((res) => setTemplates(res.data?.templates || []));
   }, []);
 
+  // Cc shows for Reply All and hides for Reply. In Reply mode the "Cc" link
+  // next to To still opens it by hand.
   useEffect(() => {
-    if (mode === "replyAll") {
-      setShowCcField(true);
-    }
-  }, [mode, cc]);
+    setShowCcField(mode === "replyAll");
+  }, [mode]);
+
+  // Removing the Cc line from a Reply All turns it into a plain Reply.
+  const closeCcField = () => {
+    setShowCcField(false);
+    setCc([]);
+    if (mode === "replyAll") setMode("reply");
+  };
 
   const getAllSignatures = async () => {
     try {
@@ -201,12 +208,7 @@ export default function ReplyMobile({
               {showCcField && (
                 <div className="flex items-center text-sm py-1 animate-pop">
                   <EmailChipInput label="Cc" values={cc} setValues={setCc} />
-                  <button
-                    onClick={() => {
-                      setShowCcField(false);
-                      setCc(undefined);
-                    }}
-                  >
+                  <button type="button" onClick={closeCcField}>
                     <IoClose className="text-gray-400 active:text-red-500" />
                   </button>
                 </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
 
@@ -75,6 +75,29 @@ export const getLastRelevantMessage = (messages = [], myEmail) => {
   return messages[messages.length - 1] || null;
 };
 
+// Headers of the message being replied to: the last one that carries recipient info
+const getReplyTargetHeaders = (messages = []) => {
+  const lastWithRecipients = [...messages].reverse().find((msg) => {
+    const headers = extractHeaders(msg);
+    return headers?.From || headers?.To || headers?.Cc;
+  });
+
+  return extractHeaders(lastWithRecipients || messages.at(-1));
+};
+
+// Reply All is the default only when the message being replied to has
+// Cc or Bcc recipients; otherwise the default is a plain Reply.
+export const getDefaultReplyMode = (messages = []) => {
+  if (!Array.isArray(messages) || messages.length === 0) return "reply";
+
+  const headers = getReplyTargetHeaders(messages);
+  const hasCcOrBcc =
+    normalizeEmails(parseList(headers?.Cc)).length > 0 ||
+    normalizeEmails(parseList(headers?.Bcc)).length > 0;
+
+  return hasCcOrBcc ? "replyAll" : "reply";
+};
+
 const buildRecipients = ({
   messages, // pass full thread here
   myEmail,
@@ -84,13 +107,7 @@ const buildRecipients = ({
     return { to: [], cc: [], replyTo: "" };
   }
 
-  // Find last message that actually contains recipient info
-  const lastWithRecipients = [...messages].reverse().find((msg) => {
-    const headers = extractHeaders(msg);
-    return headers?.From || headers?.To || headers?.Cc;
-  });
-
-  const headers = extractHeaders(lastWithRecipients || messages.at(-1));
+  const headers = getReplyTargetHeaders(messages);
 
   const fromList = parseList(headers?.From);
   const toList = parseList(headers?.To);
@@ -130,8 +147,16 @@ export function useEmailReply({
 
   jobHolder,
 }) {
-  // const [mode, setMode] = useState("reply");
-  const [mode, setMode] = useState("replyAll");
+  const [mode, setModeState] = useState(() =>
+    getDefaultReplyMode(emailDetail?.decryptedMessages),
+  );
+  // Once the user picks Reply / Reply All by hand, keep that choice for the thread.
+  const modePickedRef = useRef(false);
+
+  const setMode = (nextMode) => {
+    modePickedRef.current = true;
+    setModeState(nextMode);
+  };
   const [to, setTo] = useState([]);
   const [cc, setCc] = useState([]);
   const [bcc, setBcc] = useState([]);
@@ -141,6 +166,19 @@ export function useEmailReply({
   const [loading, setLoading] = useState(false);
 
     const [signature, setSignature] = useState("");
+  /* ---------- default mode ---------- */
+
+  useEffect(() => {
+    modePickedRef.current = false;
+  }, [emailDetail?.threadId]);
+
+  useEffect(() => {
+    if (modePickedRef.current) return;
+    if (!emailDetail?.decryptedMessages?.length) return;
+
+    setModeState(getDefaultReplyMode(emailDetail.decryptedMessages));
+  }, [emailDetail]);
+
   /* ---------- auto population ---------- */
 
  

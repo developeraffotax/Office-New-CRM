@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import moment from "moment";
 import {
@@ -112,6 +112,55 @@ const EVENT_CONFIG = {
     icon: <IoSparklesOutline className="text-violet-500" />,
     bgColor: "bg-violet-50",
   },
+};
+
+// Tabs. Every activity belongs to exactly one group, so the group counts add up to "All".
+//   Replies    - emails a person sent: new email, reply, forward
+//   Automation - what the AI sent, and changes to the automation that sends it
+//   Thread     - the rest: changes of user, category, status, lead or ticket (and read /
+//                unread, star, trash, or an action this panel does not know yet)
+const REPLY_ACTIONS = new Set(["thread_created", "thread_replied", "thread_forwarded"]);
+const AUTOMATION_ACTIONS = new Set([
+  "auto_reply_sent",
+  "auto_followup_sent",
+  "automation_created",
+  "automation_updated",
+  "automation_paused",
+  "automation_resumed",
+  "automation_stopped",
+]);
+const groupOf = (act) => {
+  if (REPLY_ACTIONS.has(act.action)) return "replies";
+  if (AUTOMATION_ACTIONS.has(act.action)) return "automation";
+  return "thread";
+};
+
+const TABS = [
+  { key: "all", label: "All", empty: "No activity recorded yet" },
+  { key: "replies", label: "Replies", empty: "No emails sent on this thread yet" },
+  { key: "automation", label: "Automation", empty: "No automation activity yet" },
+  { key: "thread", label: "Thread", empty: "No thread changes yet" },
+];
+
+// "Today", "Yesterday", then the date
+const dayLabel = (when) => {
+  const daysAgo = moment().startOf("day").diff(moment(when).startOf("day"), "days");
+  if (daysAgo === 0) return "Today";
+  if (daysAgo === 1) return "Yesterday";
+  return when.format(when.year() === moment().year() ? "ddd, D MMM" : "D MMM YYYY");
+};
+
+// Splits a newest-first list into one block per day
+const groupByDay = (items) => {
+  const days = [];
+  for (const act of items) {
+    const when = moment(act.createdAt);
+    const key = when.format("YYYY-MM-DD");
+    const last = days[days.length - 1];
+    if (last && last.key === key) last.items.push(act);
+    else days.push({ key, label: dayLabel(when), items: [act] });
+  }
+  return days;
 };
 
 // Who did it. AI sends are shown as "Affotax-AI (user who created the automation)".
@@ -260,6 +309,20 @@ function renderActivityText(act) {
 export default function ThreadActivityPanel({ threadId, onClose }) {
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [tab, setTab] = useState("all");
+
+  // one request loads everything; the tabs only filter what is already here
+  const byTab = useMemo(() => {
+    const lists = Object.fromEntries(TABS.map((t) => [t.key, []]));
+    for (const act of activities) {
+      lists.all.push(act);
+      lists[groupOf(act)].push(act);
+    }
+    return lists;
+  }, [activities]);
+  const activeTab = TABS.find((t) => t.key === tab) || TABS[0];
+  const visible = byTab[activeTab.key];
+  const days = useMemo(() => groupByDay(visible), [visible]);
 
   useEffect(() => {
     if (!threadId) return;
@@ -269,7 +332,7 @@ export default function ThreadActivityPanel({ threadId, onClose }) {
         const { data } = await axios.get(
           `${process.env.REACT_APP_API_URL}/api/v1/gmail/activity/${threadId}`
         );
-        setActivities(data.data);
+        setActivities(data.data || []);
       } catch (err) {
         console.error("Activity fetch error:", err);
       } finally {
@@ -286,87 +349,148 @@ export default function ThreadActivityPanel({ threadId, onClose }) {
         onClick={onClose}
       />
 
-      <div className="fixed right-0 top-0 h-full w-80 md:w-[400px] bg-white shadow-2xl z-[70] flex flex-col border-l border-gray-100 animate-slide-in-right duration-300">
+      <div className="fixed right-0 top-0 h-full w-[min(100vw,23rem)] md:w-[480px] bg-white shadow-2xl z-[70] flex flex-col border-l border-gray-100 animate-slide-in-right duration-300">
 
-        <div className="px-6 py-3 border-b border-gray-100 flex items-center justify-between sticky top-0 z-10 shadow-md    ">
+        <div className="sticky top-0 z-10 border-b border-gray-100 shadow-md">
+          <div className="px-6 pt-3 pb-2 flex items-center justify-between">
 
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-2 font-google">
-              <h3 className="text-3xl font-  text-gray-700 uppercase  ">
-                Activity Log
-              </h3>
-              {!loading && activities.length > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-600  text-[10px] font-bold">
-                  {activities.length}
-                </span>
-              )}
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-2 font-google">
+                <h3 className="text-3xl font-  text-gray-700 uppercase  ">
+                  Activity Log
+                </h3>
+                {!loading && activities.length > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-600  text-[10px] font-bold">
+                    {activities.length}
+                  </span>
+                )}
+              </div>
+              <p className="text-[10px] text-gray-400  uppercase   font-google ">
+                Thread Activity
+              </p>
             </div>
-            <p className="text-[10px] text-gray-400  uppercase   font-google ">
-              Thread Activity
-            </p>
+
+            <button
+              onClick={onClose}
+              className="group p-2 hover:bg-gray-50 rounded-xl transition-all duration-200 border border-transparent hover:border-gray-100"
+              aria-label="Close panel"
+            >
+              <IoCloseOutline className="size-5 text-gray-400 group-hover:text-gray-900 group-hover:rotate-90 transition-transform duration-300" />
+            </button>
           </div>
 
-          <button
-            onClick={onClose}
-            className="group p-2 hover:bg-gray-50 rounded-xl transition-all duration-200 border border-transparent hover:border-gray-100"
-            aria-label="Close panel"
-          >
-            <IoCloseOutline className="size-5 text-gray-400 group-hover:text-gray-900 group-hover:rotate-90 transition-transform duration-300" />
-          </button>
+          {/* Tabs */}
+          <div className="px-6 pb-2.5 font-google">
+            <div
+              role="tablist"
+              aria-label="Filter activity"
+              className="inline-flex max-w-full overflow-x-auto rounded-lg bg-gray-100 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {TABS.map((t) => {
+                const active = t.key === activeTab.key;
+                return (
+                  <button
+                    key={t.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setTab(t.key)}
+                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 max-[359px]:px-1.5 py-1 text-xs font-medium transition ${
+                      active
+                        ? "bg-white text-gray-900 shadow-sm"
+                        : "text-gray-500 hover:text-gray-800"
+                    }`}
+                  >
+                    {t.label}
+                    {!loading && (
+                      <span
+                        className={`text-[10px] font-semibold tabular-nums ${
+                          active ? "text-orange-600" : "text-gray-400"
+                        }`}
+                      >
+                        {byTab[t.key].length}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 custom-scrollbar font-google">
+        <div
+          key={activeTab.key}
+          role="tabpanel"
+          aria-label={`${activeTab.label} activity`}
+          className="flex-1 overflow-y-auto p-5 custom-scrollbar font-google"
+        >
           {loading ? (
             <div className="h-full flex flex-col items-center justify-center text-gray-400 gap-2">
               <TbLoader2 className="size-6 animate-spin text-orange-500" />
               <span className="text-xs font-medium">Loading history...</span>
             </div>
-          ) : activities.length === 0 ? (
+          ) : visible.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-gray-400 opacity-60">
               <HiOutlineFingerPrint className="size-10 mb-2" />
-              <span className="text-xs">No activity recorded yet</span>
+              <span className="text-xs">
+                {activities.length === 0 ? TABS[0].empty : activeTab.empty}
+              </span>
             </div>
           ) : (
-            <div className="relative">
-              {/* Vertical Line Adjusted for Avatar Alignment */}
-              <div className="absolute left-[17px] top-2 bottom-2 w-[1.5px] bg-gray-100" />
+            <div className="space-y-6">
+              {days.map((day) => (
+                <section key={day.key} aria-label={day.label}>
+                  {/* Day heading */}
+                  <div className="mb-3 flex items-center gap-2">
+                    <h4 className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+                      {day.label}
+                    </h4>
+                    <span className="h-px flex-1 bg-gray-100" />
+                  </div>
 
-              <div className="space-y-6 relative">
-                {activities.map((act) => {
-                  const config = getActivityConfig(act.action);
-                  return (
-                    <div key={act._id} className="flex gap-4 group">
+                  <div className="relative">
+                    {/* Vertical Line Adjusted for Avatar Alignment */}
+                    <div className="absolute left-[17px] top-2 bottom-2 w-[1.5px] bg-gray-100" />
 
-                      {/* Avatar with Action Icon Badge */}
-                      <div className="relative shrink-0">
-                        <UserAvatar user={act.performedBy} />
-                        <div className={`absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-white flex items-center justify-center shadow-sm ${config.bgColor}`}>
-                          {React.cloneElement(config.icon, { className: "size-2.5 " + config.icon.props.className })}
-                        </div>
-                      </div>
+                    <div className="space-y-6 relative">
+                      {day.items.map((act) => {
+                        const config = getActivityConfig(act.action);
+                        return (
+                          <div key={act._id} className="flex gap-4 group">
 
-                      <div className="flex min-w-0 flex-col pt-0.5">
-                        <div className="flex items-center gap-2 mb-0.5">
-                          <span className="text-xs font-bold text-gray-900 leading-none">
-                            {getActorName(act)}
-                          </span>
-                          <span className="text-[10px] text-gray-400 font-medium">
-                            {moment(act.createdAt).fromNow()}
-                          </span>
-                        </div>
+                            {/* Avatar with Action Icon Badge */}
+                            <div className="relative shrink-0">
+                              <UserAvatar user={act.performedBy} />
+                              <div className={`absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-white flex items-center justify-center shadow-sm ${config.bgColor}`}>
+                                {React.cloneElement(config.icon, { className: "size-2.5 " + config.icon.props.className })}
+                              </div>
+                            </div>
 
-                        <div className="text-[13px] leading-snug break-words">
-                          {renderActivityText(act)}
-                        </div>
+                            <div className="flex min-w-0 flex-col pt-0.5">
+                              <div className="flex items-center gap-2 mb-0.5">
+                                <span className="text-xs font-bold text-gray-900 leading-none">
+                                  {getActorName(act)}
+                                </span>
+                                <span className="text-[10px] text-gray-400 font-medium">
+                                  {moment(act.createdAt).fromNow()}
+                                </span>
+                              </div>
 
-                        <div className="mt-1  transition-opacity text-[10px] text-gray-400 italic">
-                          {moment(act.createdAt).format("MMM DD, hh:mm A")}
-                        </div>
-                      </div>
+                              <div className="text-[13px] leading-snug break-words">
+                                {renderActivityText(act)}
+                              </div>
+
+                              <div className="mt-1  transition-opacity text-[10px] text-gray-400 italic">
+                                {moment(act.createdAt).format("hh:mm A")}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
-                  );
-                })}
-              </div>
+                  </div>
+                </section>
+              ))}
             </div>
           )}
         </div>

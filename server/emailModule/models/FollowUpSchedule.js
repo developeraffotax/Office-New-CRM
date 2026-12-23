@@ -41,10 +41,15 @@ const FollowUpScheduleSchema = new mongoose.Schema(
     customInstructions: { type: String, default: "", maxlength: 800 },
     projectId: { type: mongoose.Schema.Types.ObjectId, ref: "aiProject", default: null },
 
-    // Who started the automation. Kept when someone else edits it while it runs.
+    // Who started the automation. Kept when an admin edits it while it runs.
     // This user approves its drafts and is named on everything the AI sends.
     createdBy: { type: mongoose.Schema.Types.ObjectId },
     createdByName: String,
+
+    // last person who changed the settings or paused / resumed / stopped it
+    lastEditedBy: { type: mongoose.Schema.Types.ObjectId },
+    lastEditedByName: String,
+    lastEditedAt: Date,
 
     history: [{ kind: String, sentAt: Date, gmailMessageId: String }],
   },

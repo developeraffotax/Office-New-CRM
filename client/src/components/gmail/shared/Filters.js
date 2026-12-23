@@ -53,6 +53,7 @@ import UnifiedThreadFilters from "./ui/LastMessageByDropdown";
 import { hasSubrole } from "../../../utlis/checkPermission";
 import { MdOutlineCreate } from "react-icons/md";
 import PendingApprovalsButton from "../approvals/PendingApprovalsButton";
+import EmailAutomationsButton from "../automations/EmailAutomationsButton";
 
 export default function Filters({
   filters,
@@ -701,6 +702,9 @@ export default function Filters({
 
             {/* hides itself unless this user has automations whose drafts they approve */}
             <PendingApprovalsButton />
+
+            {/* admin panel listing every thread automation */}
+            {isAdmin && <EmailAutomationsButton />}
 
             <ContextMenu
               trigger={

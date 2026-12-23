@@ -33,7 +33,7 @@ export function isAutomatedSender(fromEmail = "", headers = []) {
   );
 }
 
-const supersedePending = (scheduleId) =>
+export const supersedePending = (scheduleId) =>
   PendingAutoEmail.updateMany({ scheduleId, status: "pending" }, { $set: { status: "stale" } });
 
 /* ---------------- called from the reply controller ---------------- */

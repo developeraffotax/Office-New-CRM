@@ -76,6 +76,7 @@ import { fetchMySheets } from "./redux/slices/googleSheetSlice";
 import KpiTablePage from "./components/KpiTable/KpiTablePage";
 import UserJobsChart from "./pages/Jobs/jobsChart/UserJobsChart";
 import PendingApprovals from "./components/gmail/approvals/PendingApprovals";
+import EmailAutomations from "./components/gmail/automations/EmailAutomations";
 import JobWorkflowPanel from "./components/workflow/JobWorkflowPanel";
 import WorkflowTemplatesPage from "./components/workflow/WorkflowTemplatesPage";
 import MyWorkflowSteps from "./components/workflow/MyWorkflowSteps";
@@ -255,6 +256,8 @@ function App() {
 
 
             <Route path="/pending-approvals" element={<PendingApprovals /> } />
+            {/* admin panel; the page and its API both check the role */}
+            <Route path="/email-automations" element={<EmailAutomations /> } />
 
 
 

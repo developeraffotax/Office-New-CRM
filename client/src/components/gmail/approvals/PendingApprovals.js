@@ -12,11 +12,15 @@ const API = `${process.env.REACT_APP_API_URL}/api/v1/gmail/auto-emails`;
 const isEmpty = (html = "") =>
   !html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
 
+// Same join the server uses when it sends: the automation's signature goes under the body
+const withSignature = (body, signature) =>
+  signature?.html ? `${body}<br/><br/>${signature.html}` : body;
+
 // Sandboxed iframe: shows the email the way a client would, and can never run scripts
-function EmailPreview({ html }) {
+function EmailPreview({ html, className = "h-60" }) {
   const doc = `<!doctype html><html><head><meta charset="utf-8"><style>
     body{margin:0;padding:16px 20px;font:14px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111827}
-    p{margin:0 0 .75em}a{color:#2563eb}ul,ol{padding-left:1.25em}
+    p{margin:0 0 .75em}a{color:#2563eb}ul,ol{padding-left:1.25em}img{max-width:100%;height:auto}
   </style></head><body>${html}</body></html>`;
 
   return (
@@ -24,7 +28,7 @@ function EmailPreview({ html }) {
       title="Email preview"
       sandbox=""
       srcDoc={doc}
-      className="h-60 w-full rounded-xl border border-gray-200 bg-white"
+      className={`${className} w-full rounded-xl border border-gray-200 bg-white`}
     />
   );
 }
@@ -140,15 +144,35 @@ export default function PendingApprovals() {
             </div>
 
             {editing ? (
-              <CustomEditorVeryNew
-                template={bodyOf(item)}
-                setTemplate={(html) => setEdits((p) => ({ ...p, [item._id]: html }))}
-                minHeight={220}
-                softLimit={5000}
-                placeholder="Edit the email..."
-              />
+              <>
+                <CustomEditorVeryNew
+                  template={bodyOf(item)}
+                  setTemplate={(html) => setEdits((p) => ({ ...p, [item._id]: html }))}
+                  minHeight={220}
+                  softLimit={5000}
+                  placeholder="Edit the email..."
+                />
+                {item.signature && (
+                  <div className="mt-3">
+                    <p className="mb-1 text-xs font-medium text-gray-500">
+                      Signature added under the email: {item.signature.name}
+                    </p>
+                    <EmailPreview html={item.signature.html} className="h-32" />
+                  </div>
+                )}
+              </>
             ) : (
-              <EmailPreview html={bodyOf(item)} />
+              <>
+                <EmailPreview
+                  html={withSignature(bodyOf(item), item.signature)}
+                  className={item.signature ? "h-80" : "h-60"}
+                />
+                {item.signature && (
+                  <p className="mt-1.5 text-xs text-gray-500">
+                    Includes the signature "{item.signature.name}", added when the email is sent.
+                  </p>
+                )}
+              </>
             )}
 
             <div className="mt-4 flex flex-wrap items-center gap-2">

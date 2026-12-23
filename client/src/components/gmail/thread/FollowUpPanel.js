@@ -1,6 +1,7 @@
 // mail/thread/FollowUpPanel.js
 // The automation editor card. Rendered inside the thread header popover and inside the
 // admin panel's modal; all state comes from useFollowUp().
+import { useMemo } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import {
@@ -17,6 +18,7 @@ import {
 import { HiXMark } from "react-icons/hi2";
 import { IoBookmarkOutline } from "react-icons/io5";
 import AiProjectManager from "../../ai/AiProjects/AiProjectManager"; // adjust path
+import { useGetSignaturesQuery } from "../../../redux/api/signaturesApi";
 
 const FREQS = [1, 2, 3, 5, 7, 10, 14, 30];
 
@@ -69,6 +71,23 @@ function Check({ checked, onChange, label, hint, icon: Icon, disabled }) {
   );
 }
 
+// Sandboxed iframe: the signature looks the way it will in the email, and can never run scripts
+function SignaturePreview({ html }) {
+  const doc = `<!doctype html><html><head><meta charset="utf-8"><style>
+    body{margin:0;padding:10px 12px;font:13px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111827}
+    p{margin:0}img{max-width:100%;height:auto}a{color:#2563eb}table{border-collapse:collapse}
+  </style></head><body>${html}</body></html>`;
+
+  return (
+    <iframe
+      title="Signature preview"
+      sandbox=""
+      srcDoc={doc}
+      className="mt-2 h-28 w-full rounded-lg border border-gray-200 bg-white"
+    />
+  );
+}
+
 // fu: the object returned by useFollowUp(). onSaved: called after Start / Update / Stop succeed.
 export default function FollowUpPanel({ fu, onClose, onSaved, className = "" }) {
   const {
@@ -85,9 +104,24 @@ export default function FollowUpPanel({ fu, onClose, onSaved, className = "" }) 
     creatorName,
     creatorPossessive,
     projectMissing,
+    savedSignature,
+    signatureMissing,
     showProjects,
     setShowProjects,
   } = fu;
+
+  // Signatures module. One cached request shared with the compose window; a signature belongs
+  // to one company, so only this mailbox's are offered.
+  const company = (fu.companyName || "").toLowerCase();
+  const { data: allSignatures = [], isLoading: signaturesLoading } = useGetSignaturesQuery(
+    fu.companyName,
+    { skip: !fu.companyName },
+  );
+  const signatures = useMemo(
+    () => allSignatures.filter((s) => s.company === company),
+    [allSignatures, company],
+  );
+  const selectedSignature = signatures.find((s) => s._id === form.signatureId) || null;
 
   const readOnly = !canManage;
   const chip = live ? STATUS_CHIP[schedule.status] : null;
@@ -303,6 +337,59 @@ export default function FollowUpPanel({ fu, onClose, onSaved, className = "" }) 
             {projectMissing && !form.project && (
               <p className="mt-1.5 text-xs text-amber-600">
                 The linked project was deleted, so default settings are used. Pick another and save.
+              </p>
+            )}
+          </div>
+
+          {/* Signature (signatures module) */}
+          <div>
+            <label htmlFor="automation-signature" className={labelCls}>
+              Signature
+            </label>
+            <select
+              id="automation-signature"
+              value={form.signatureId}
+              onChange={(e) => set({ signatureId: e.target.value })}
+              className={inputCls}
+            >
+              <option value="">No signature (the AI writes the sign-off)</option>
+              {/* keeps the saved choice visible until the list has loaded */}
+              {form.signatureId && !selectedSignature && (
+                <option value={form.signatureId}>
+                  {savedSignature?._id === form.signatureId ? savedSignature.name : "Selected signature"}
+                </option>
+              )}
+              {signatures.map((s) => (
+                <option key={s._id} value={s._id}>
+                  {s.name}
+                  {s.is_default ? " (default)" : ""}
+                </option>
+              ))}
+            </select>
+
+            {selectedSignature && (
+              <>
+                <SignaturePreview html={selectedSignature.html} />
+                <p className="mt-1.5 text-xs leading-snug text-gray-500">
+                  Added under every email this automation sends. The AI leaves its own sign-off out.
+                </p>
+              </>
+            )}
+            {signatureMissing && !form.signatureId && (
+              <p className="mt-1.5 text-xs text-amber-600">
+                The signature that was selected no longer exists, so emails go out without it. Pick
+                another and save.
+              </p>
+            )}
+            {!signaturesLoading && !signatures.length && !readOnly && (
+              <p className="mt-1.5 text-xs text-gray-500">
+                No signatures for this company yet.{" "}
+                <Link
+                  to="/settings/signatures"
+                  className="font-medium text-orange-600 underline-offset-2 hover:underline"
+                >
+                  Add one
+                </Link>
               </p>
             )}
           </div>

@@ -4,10 +4,11 @@ import EmailThread from "../models/EmailThread.js";
 import FollowUpSchedule from "../models/FollowUpSchedule.js";
 import PendingAutoEmail from "../models/PendingAutoEmail.js";
 import AiProject from "../../aiModule/models/aiProject.js";
+import Signature from "../../models/signatureModel.js";
 import { computeFirstRun, computeRetimedRun, isValidZone } from "../utils/followUpTime.js";
 import { getAutomationAccess } from "../utils/automationAccess.js";
 import { logThreadEvent } from "../services/threadActivity.service.js";
-import { supersedePending } from "../services/followUp.service.js";
+import { loadSignature, supersedePending } from "../services/followUp.service.js";
 import { escapeRegex } from "../../utils/escapeRegex.js";
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -117,6 +118,20 @@ export async function upsertFollowUp(req, res) {
       }
     }
 
+    // Optional signature from the signatures module. A request that does not mention it at all
+    // (a browser tab opened before this option existed) leaves a running automation's choice alone.
+    const signatureGiven = req.body.signatureId !== undefined;
+    const cleanSignatureId = req.body.signatureId || null;
+    if (cleanSignatureId) {
+      if (!mongoose.isValidObjectId(cleanSignatureId)) return bad(res, "Invalid signature");
+
+      const signature = await Signature.findById(cleanSignatureId).select("company").lean();
+      if (!signature) return bad(res, "Signature not found");
+      if (signature.company !== companyName.toLowerCase()) {
+        return bad(res, "Signature belongs to a different company");
+      }
+    }
+
     const thread = await EmailThread.findOne({ companyName, threadId })
       .select("_id lastMessageBy lastMessageAt")
       .lean();
@@ -150,6 +165,7 @@ export async function upsertFollowUp(req, res) {
       projectId: cleanProjectId,
       ...editedBy(req),
     };
+    if (signatureGiven || !live) set.signatureId = cleanSignatureId;
 
     if (!live) {
       // First start, or started again after it stopped / completed / failed
@@ -243,11 +259,14 @@ export async function getFollowUp(req, res) {
 
     let pending = 0;
     let project = null;
+    let signature = null;
     if (schedule) {
       pending = await PendingAutoEmail.countDocuments({ scheduleId: schedule._id, status: "pending" });
       if (schedule.projectId) {
         project = await AiProject.findById(schedule.projectId).select("name companyName").lean();
       }
+      const sig = await loadSignature(schedule);
+      if (sig) signature = { _id: sig._id, name: sig.name };
     }
 
     res.json({
@@ -256,6 +275,8 @@ export async function getFollowUp(req, res) {
       pending,
       project,
       projectMissing: !!schedule?.projectId && !project, // linked project was deleted
+      signature,
+      signatureMissing: !!schedule?.signatureId && !signature, // deleted, or moved to the other company
     });
   } catch (err) {
     fail(res, err);

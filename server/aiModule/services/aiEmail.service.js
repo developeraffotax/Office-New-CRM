@@ -16,6 +16,7 @@ export async function generateEmailDraft({
   customInstructions = "",
   optionNumber = 1,
   voiceMode = false, // spoken instruction drives the email; optionNumber length rules are skipped
+  signatureText = "", // plain text of a signature that is added under the email after the AI is done
 }) {
   const contextMessages = buildEmailContext(messages);
   const actionType = getActionType(messages);
@@ -28,11 +29,18 @@ export async function generateEmailDraft({
       aiConfig: { tone: "professional", instructions: "", signature: "", language: "English" },
     };
 
+  // a signature from the signatures module takes the place of the project's own one
+  const addedSignature = String(signatureText || "").trim();
+  const context = addedSignature
+    ? { ...project, aiConfig: { ...project.aiConfig, signature: "" } }
+    : project;
+
   const systemPrompt = createSystemPrompt(
     actionType,
-    buildProjectContext(project),
+    buildProjectContext(context),
     hasCustomInstructions,
     isVoice,
+    addedSignature,
   );
   const userPrompt = createUserPrompt(contextMessages, actionType, optionNumber, customInstructions, isVoice);
 

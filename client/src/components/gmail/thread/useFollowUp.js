@@ -33,6 +33,7 @@ const DEFAULT_FORM = {
   timezone: "Asia/Karachi",
   customInstructions: "",
   project: null, // { _id, name, companyName }
+  signatureId: "", // signatures module; "" = none, the AI writes its own sign-off
 };
 
 const STATUS_TOAST = {
@@ -56,6 +57,8 @@ export function useFollowUp({ companyName, threadId, onChanged }) {
   const [form, setForm] = useState(DEFAULT_FORM);
   const [showProjects, setShowProjects] = useState(false);
   const [projectMissing, setProjectMissing] = useState(false);
+  const [savedSignature, setSavedSignature] = useState(null); // { _id, name } as stored on the server
+  const [signatureMissing, setSignatureMissing] = useState(false);
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
 
@@ -66,6 +69,8 @@ export function useFollowUp({ companyName, threadId, onChanged }) {
       setSchedule(data.schedule);
       setPending(data.pending || 0);
       setProjectMissing(!!data.projectMissing);
+      setSavedSignature(data.signature || null);
+      setSignatureMissing(!!data.signatureMissing);
       if (data.schedule) {
         const s = data.schedule;
         setForm({
@@ -81,6 +86,7 @@ export function useFollowUp({ companyName, threadId, onChanged }) {
           project: data.project
             ? { _id: data.project._id, name: data.project.name, companyName: data.project.companyName }
             : null,
+          signatureId: data.signature?._id || "",
         });
       } else {
         setForm({ ...DEFAULT_FORM, project: savedProject(companyName) });
@@ -117,9 +123,11 @@ export function useFollowUp({ companyName, threadId, onChanged }) {
         threadId,
         ...rest,
         projectId: project?._id || null,
+        signatureId: form.signatureId || null,
       });
       setSchedule(data.schedule);
       setProjectMissing(false);
+      setSignatureMissing(false);
       toast.success(live ? "Automation updated" : "Automation started");
       onChanged?.(data.schedule);
       return true;
@@ -180,6 +188,8 @@ export function useFollowUp({ companyName, threadId, onChanged }) {
     showProjects,
     setShowProjects,
     projectMissing,
+    savedSignature,
+    signatureMissing,
     live,
     creatorName,
     creatorPossessive,

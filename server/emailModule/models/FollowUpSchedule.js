@@ -40,6 +40,9 @@ const FollowUpScheduleSchema = new mongoose.Schema(
 
     customInstructions: { type: String, default: "", maxlength: 800 },
     projectId: { type: mongoose.Schema.Types.ObjectId, ref: "aiProject", default: null },
+    // Signature from the signatures module, added under every email the automation sends.
+    // null = none: the AI writes its own sign-off.
+    signatureId: { type: mongoose.Schema.Types.ObjectId, ref: "Signature", default: null },
 
     // Who started the automation. Kept when an admin edits it while it runs.
     // This user approves its drafts and is named on everything the AI sends.

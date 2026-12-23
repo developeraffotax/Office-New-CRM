@@ -7,6 +7,7 @@ import { computeNextRun } from "../utils/followUpTime.js";
 import { getSocketEmitter } from "../../utils/getSocketEmitter.js";
 import { logThreadEvent } from "./threadActivity.service.js";
 import { fetchThreadMessages } from "../../aiModule/utils/utils.js";
+import Signature from "../../models/signatureModel.js";
 
 // Name shown on messages and thread activity for anything the automation sends
 export const AI_SENDER = "Affotax-AI";
@@ -43,6 +44,32 @@ export function isAutomatedSender(fromEmail = "", headers = []) {
 
 export const supersedePending = (scheduleId) =>
   PendingAutoEmail.updateMany({ scheduleId, status: "pending" }, { $set: { status: "stale" } });
+
+/* ---------------- signature (signatures module) ---------------- */
+
+// The signature picked for this automation, or null: none picked, deleted since, or it belongs
+// to the other company. Without one the AI writes its own sign-off, as it always did.
+export async function loadSignature(schedule) {
+  if (!schedule?.signatureId) return null;
+  const sig = await Signature.findById(schedule.signatureId).select("name html company").lean();
+  const company = String(schedule.companyName || "").toLowerCase();
+  return sig?.html && sig.company === company ? sig : null;
+}
+
+// The signature as plain text. The AI is shown this so it does not write a second sign-off.
+export const signatureText = (sig) =>
+  String(sig?.html || "")
+    .replace(/<(br|\/p|\/div|\/tr|\/li|\/h[1-6])\b[^>]*>/gi, "\n")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\s*\n\s*/g, "\n")
+    .trim()
+    .slice(0, 600);
+
+// Same join the reply editor uses when a signature is selected there
+export const withSignature = (body, sig) => (sig?.html ? `${body}<br/><br/>${sig.html}` : body);
 
 /* ---------------- the thread in Gmail ---------------- */
 
@@ -147,8 +174,9 @@ const toAddressList = (value) => {
 
 /* ---------------- sending (worker + approval controller) ---------------- */
 
-// `approved` = a person approved this draft first (otherwise it went out on its own)
-export async function sendAutoEmail({ schedule, kind, messages, bodyText, approved = false }) {
+// `approved` = a person approved this draft first (otherwise it went out on its own).
+// `signature`: pass the one already loaded (or null); left out, it is looked up here.
+export async function sendAutoEmail({ schedule, kind, messages, bodyText, approved = false, signature }) {
   const last = messages[messages.length - 1];
   const subject = /^re:/i.test(last.subject) ? last.subject : `Re: ${last.subject}`;
 
@@ -156,13 +184,14 @@ export async function sendAutoEmail({ schedule, kind, messages, bodyText, approv
   const to = toAddressList(kind === "reply" ? last.from : last.to);
   if (!to.length) throw new Error("No recipient address found on the last message");
   const cc = kind === "followup" ? toAddressList(last.cc) : [];
+  const sig = signature === undefined ? await loadSignature(schedule) : signature;
 
   const { gmailMessageId } = await sendThreadEmail({
     companyName: schedule.companyName,
     threadId: schedule.threadId,
     to,
     cc: cc.length ? cc : undefined,
-    html: bodyText,
+    html: withSignature(bodyText, sig),
     quotedHtml: "",
     headers: {
       Subject: subject,

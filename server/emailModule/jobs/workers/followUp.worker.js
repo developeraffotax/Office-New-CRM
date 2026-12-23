@@ -11,9 +11,11 @@ import {
   advanceFollowUp,
   createPendingDraft,
   describeError,
+  loadSignature,
   loadThread,
   recordAutoSend,
   sendAutoEmail,
+  signatureText,
   stopForMissingThread,
 } from "../../services/followUp.service.js";
 
@@ -93,12 +95,16 @@ async function sendFollowUp({ scheduleId }) {
       n === schedule.maxFollowUps ? " This is the last one; politely close the loop." : ""
     }\n`;
 
+    // chosen in the signatures module: the AI leaves its own sign-off out, we add this one
+    const signature = await loadSignature(schedule);
+
     const draft = await generateEmailDraft({
       messages,
       companyName: schedule.companyName,
       projectId: schedule.projectId,
       customInstructions: hint + (schedule.customInstructions || ""),
       optionNumber: 3,
+      signatureText: signatureText(signature),
     });
 
     if (schedule.requireApproval) {
@@ -123,6 +129,7 @@ async function sendFollowUp({ scheduleId }) {
       kind: "followup",
       messages,
       bodyText: draft.content,
+      signature,
     });
     await advanceFollowUp(schedule, { sent: true, gmailMessageId });
   } catch (err) {
@@ -159,12 +166,15 @@ async function sendAutoReply({ scheduleId, messageId }) {
     // (a human, or an earlier attempt of this job) has replied in the meantime.
     if (!last || last.id !== messageId || getActionType(messages) !== REPLY) return;
 
+    const signature = await loadSignature(schedule);
+
     const draft = await generateEmailDraft({
       messages,
       companyName: schedule.companyName,
       projectId: schedule.projectId,
       customInstructions: REPLY_HINT + (schedule.customInstructions || ""),
-      optionNumber: 3
+      optionNumber: 3,
+      signatureText: signatureText(signature),
     });
 
     if (schedule.requireApproval) {
@@ -177,6 +187,7 @@ async function sendAutoReply({ scheduleId, messageId }) {
       kind: "reply",
       messages,
       bodyText: draft.content,
+      signature,
     });
     await recordAutoSend(schedule, "reply", gmailMessageId);
   } catch (err) {

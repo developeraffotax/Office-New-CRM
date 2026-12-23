@@ -6,6 +6,7 @@ import PendingAutoEmail from "../models/PendingAutoEmail.js";
 import {
   advanceFollowUp,
   describeError,
+  loadSignature,
   loadThread,
   recordAutoSend,
   sendAutoEmail,
@@ -19,7 +20,7 @@ const fail = (res, err) => res.status(500).json({ success: false, message: err.m
 // Drafts are approved by the user who created the automation (not by admins).
 const ownSchedules = (req) =>
   FollowUpSchedule.find({ createdBy: req.user.user._id })
-    .select("_id createdByName requireApproval status")
+    .select("_id createdByName requireApproval status signatureId companyName")
     .lean();
 
 const pendingOf = (schedules) => ({
@@ -57,9 +58,27 @@ export async function listPending(req, res) {
       .limit(100)
       .lean();
 
+    // The signature that is added under each draft when it is sent, so the approver sees the
+    // whole email. Looked up once per automation.
+    const drafted = new Set(drafts.map((d) => String(d.scheduleId)));
+    const signatureBy = new Map(
+      await Promise.all(
+        schedules
+          .filter((s) => s.signatureId && drafted.has(String(s._id)))
+          .map(async (s) => [String(s._id), await loadSignature(s)]),
+      ),
+    );
+
     res.json({
       success: true,
-      items: drafts.map((d) => ({ ...d, createdByName: nameBy.get(String(d.scheduleId)) || "" })),
+      items: drafts.map((d) => {
+        const sig = signatureBy.get(String(d.scheduleId));
+        return {
+          ...d,
+          createdByName: nameBy.get(String(d.scheduleId)) || "",
+          signature: sig ? { name: sig.name, html: sig.html } : null,
+        };
+      }),
     });
   } catch (err) {
     fail(res, err);

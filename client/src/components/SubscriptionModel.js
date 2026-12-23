@@ -47,6 +47,10 @@ export default function SubscriptionModel({
     jobHolder: "",
   });
   const [users, setUsers] = useState([]);
+  // What the subscription covers (Bookkeeping, Accounts, ...): the ids picked
+  // for this subscription, and every type an admin has set up.
+  const [subscriptionTypes, setSubscriptionTypes] = useState([]);
+  const [typeOptions, setTypeOptions] = useState([]);
 
   const sources = ["FIV", "UPW", "PPH", "Website", "Direct", "Partner"];
   const clients = ["Limited", "LLP", "Individual", "Non UK"];
@@ -68,6 +72,28 @@ export default function SubscriptionModel({
 
   useEffect(() => {
     allClientJobData();
+    // eslint-disable-next-line
+  }, []);
+
+  // Subscription types to choose from
+  const getSubscriptionTypes = async () => {
+    try {
+      const { data } = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/v1/subscriptions/types`
+      );
+      setTypeOptions(
+        (data?.types || []).map((type) => ({
+          value: type._id,
+          label: type.name,
+        }))
+      );
+    } catch (error) {
+      console.log(error);
+    }
+  };
+
+  useEffect(() => {
+    getSubscriptionTypes();
     // eslint-disable-next-line
   }, []);
 
@@ -192,6 +218,11 @@ export default function SubscriptionModel({
         setVatPassowrd(subscription.vatPassword);
         setAuthCode(subscription.authCode);
         setUtr(subscription.utr);
+        setSubscriptionTypes(
+          (subscription.subscriptionTypes || [])
+            .map((type) => (type && typeof type === "object" ? type._id : type))
+            .filter(Boolean)
+        );
         //
         setJob({
           jobName: "Subscription",
@@ -271,6 +302,7 @@ export default function SubscriptionModel({
             authCode,
             utr,
             job,
+            subscriptionTypes,
           }
         );
         if (data) {
@@ -306,6 +338,7 @@ export default function SubscriptionModel({
             authCode,
             utr,
             job,
+            subscriptionTypes,
           }
         );
         if (data) {
@@ -571,6 +604,39 @@ export default function SubscriptionModel({
                 onChange={(e) => setCountry(e.target.value)}
               />
             </div>
+          </div>
+
+          {/*---------- Subscription types--------- */}
+          <div className="flex items-center gap-4">
+            <span className="font-medium w-[10rem] shrink-0 text-white bg-[#254e7f] rounded-md py-[7px] px-[.6rem]">
+              Types
+            </span>
+            <Select
+              isMulti
+              className="flex-1 min-w-0 text-[15px] border-2 border-[#254e7f] bg-white rounded-md shadow-md"
+              value={typeOptions.filter((option) =>
+                subscriptionTypes.includes(option.value)
+              )}
+              onChange={(selected) =>
+                setSubscriptionTypes(
+                  (selected || []).map((option) => option.value)
+                )
+              }
+              options={typeOptions}
+              placeholder="Select subscription types (Bookkeeping, Accounts...)"
+              noOptionsMessage={() => "No subscription types found"}
+              // The list opens outside the form, so the form's scroll area and
+              // the date fields below cannot cover it.
+              styles={{
+                ...customStyles,
+                menuPortal: (provided) => ({ ...provided, zIndex: 9999 }),
+              }}
+              menuPortalTarget={document.body}
+              // Stays open to pick several, on touch screens too
+              closeMenuOnSelect={false}
+              blurInputOnSelect={false}
+              menuPlacement="auto"
+            />
           </div>
 
           {/*---------- Jobs--------- */}

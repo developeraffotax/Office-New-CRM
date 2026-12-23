@@ -30,6 +30,8 @@ import { LEADS_SOURCES } from "../../constants/constants";
 import SendEmailModal from "../../components/Tickets/SendEmailModal";
 import Reminder from "../../utlis/Reminder";
 import { useSearchParams } from "react-router-dom";
+import SubscriptionDetail from "./SubscriptionDetail";
+import SubscriptionTypes from "./SubscriptionTypes";
 
 export default function Subscription() {
   const auth = useSelector((state) => state.auth.auth);
@@ -53,6 +55,12 @@ export default function Subscription() {
 
   const [showDataLabel, setShowDataLable] = useState(false);
   const [dataLable, setDataLabel] = useState([]);
+  // What a subscription covers (Bookkeeping, Accounts, ...), managed by admins
+  const [subscriptionTypes, setSubscriptionTypes] = useState([]);
+  const [showTypes, setShowTypes] = useState(false);
+  // Details popup: { id, initialData } of the subscription it shows, or null
+  const [detail, setDetail] = useState(null);
+  const [detailRefreshKey, setDetailRefreshKey] = useState(0);
   const [rowSelection, setRowSelection] = useState({});
   // Bulk Change State
   const [isUpload, setIsUpdate] = useState(false);
@@ -237,6 +245,28 @@ const fetchSubscriptions = async () => {
   useEffect(() => {
     getDatalable();
   }, []);
+
+  //   Get All Subscription Types
+  const getSubscriptionTypes = async () => {
+    try {
+      const { data } = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/v1/subscriptions/types`,
+      );
+      if (data?.success) {
+        setSubscriptionTypes(data.types || []);
+      }
+    } catch (error) {
+      console.log(error);
+    }
+  };
+
+  useEffect(() => {
+    getSubscriptionTypes();
+  }, []);
+
+  const openDetails = (subscription) => {
+    setDetail({ id: subscription._id, initialData: subscription });
+  };
 
   // Update data Label
   const addDatalabel = async (id, labelId) => {
@@ -434,9 +464,11 @@ const handleCopySubscription = async (id) => {
         totalFee,
         states,
         dataLable,
+        subscriptionTypes,
         sources:LEADS_SOURCES,
         status,
 
+        openDetails,
         addDatalabel,
         setSubscriptionId,
         setShow,
@@ -452,7 +484,7 @@ const handleCopySubscription = async (id) => {
         setClientCompanyId,
         setReminder
       }),
-    [auth, users, subscriptions, userName, totalFee, states, dataLable, status],
+    [auth, users, subscriptions, userName, totalFee, states, dataLable, subscriptionTypes, status],
   );
 
   // Clear table Filter
@@ -680,6 +712,15 @@ const handleCopySubscription = async (id) => {
             >
               Add Data
             </button>
+            {isAdmin(auth) && (
+              <button
+                className={`${style.button1} text-[15px] `}
+                onClick={() => setShowTypes(true)}
+                style={{ padding: ".4rem 1rem" }}
+              >
+                Types
+              </button>
+            )}
             <button
               className={`${style.button1} text-[15px] `}
               onClick={() => setShow(true)}
@@ -999,9 +1040,49 @@ const handleCopySubscription = async (id) => {
           <div className="fixed top-0 left-0 w-full h-[100%] z-[999] bg-gray-100/70 flex items-center justify-center py-6  px-4">
             <SubscriptionModel
               setIsOpen={setShow}
-              fetchSubscriptions={fetchSubscriptions}
+              fetchSubscriptions={() => {
+                fetchSubscriptions();
+                // An open details popup shows what was just saved
+                setDetailRefreshKey((key) => key + 1);
+              }}
               subscriptionId={subscriptionId}
               setSubscriptionId={setSubscriptionId}
+            />
+          </div>
+        )}
+
+        {/*----------Subscription Details--------- */}
+        {detail && (
+          <SubscriptionDetail
+            key={detail.id}
+            subscriptionId={detail.id}
+            initialData={detail.initialData}
+            refreshKey={detailRefreshKey}
+            auth={auth}
+            users={users}
+            escapeEnabled={!show}
+            onClose={() => setDetail(null)}
+            onEdit={(id) => {
+              setSubscriptionId(id);
+              setShow(true);
+            }}
+            onMarkCompleted={handleMarkCompleted}
+            onMarkInProgress={handleMarkInProgress}
+            onChanged={fetchSubscriptions}
+          />
+        )}
+
+        {/* ---------------Manage Subscription Types------------- */}
+        {showTypes && (
+          <div className="fixed top-0 left-0 z-[999] w-full h-full bg-gray-300/70 flex items-center justify-center py-6">
+            <SubscriptionTypes
+              types={subscriptionTypes}
+              onClose={() => setShowTypes(false)}
+              onChanged={async () => {
+                // Names and colours are shown on the rows too
+                await getSubscriptionTypes();
+                fetchSubscriptions();
+              }}
             />
           </div>
         )}

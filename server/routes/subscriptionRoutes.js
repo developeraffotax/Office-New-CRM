@@ -9,12 +9,26 @@ import {
   fetchSingleSubscription,
   markSubscriptionCompleted,
   markSubscriptionInProgress,
+  setSubscriptionTypeStatus,
   updateBulkSubscription,
   updateSingleField,
   updateSubscription,
 } from "../controllers/subscriptionController.js";
+import {
+  createSubscriptionType,
+  deleteSubscriptionType,
+  getSubscriptionTypes,
+  updateSubscriptionType,
+} from "../controllers/subscriptionTypeController.js";
 
 const router = express.Router();
+
+// Subscription types (Bookkeeping, Accounts, ...). Everyone signed in can read
+// them; the controller lets only an admin add, rename or delete.
+router.get("/types", requiredSignIn, getSubscriptionTypes);
+router.post("/types", requiredSignIn, createSubscriptionType);
+router.put("/types/:id", requiredSignIn, updateSubscriptionType);
+router.delete("/types/:id", requiredSignIn, deleteSubscriptionType);
 
 // Create Subscription
 router.post("/create/subscription", requiredSignIn, createSubscription);
@@ -43,6 +57,8 @@ router.put("/multiple/updates", requiredSignIn, updateBulkSubscription);
 
 router.patch("/:id/in-progress", requiredSignIn, markSubscriptionInProgress);
 router.patch("/:id/completed", requiredSignIn,  markSubscriptionCompleted);
+// One type of a subscription: completed, or back in progress
+router.patch("/:id/types/:typeId/status", requiredSignIn, setSubscriptionTypeStatus);
 router.post("/:id/copy", requiredSignIn,  copySubscription);
 
 export default router;

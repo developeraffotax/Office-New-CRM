@@ -2,6 +2,7 @@ import createCompanyNameColumn from "./CompanyNameColumn";
 import createClientColumn from "./ClientColumn";
 import createAssignColumn from "./AssignColumn";
 import createDepartmentsColumn from "./DepartmentsColumn";
+import createTypesColumn from "./TypesColumn";
 import createBillingStartColumn from "./BillingStartColumn";
 import createBillingEndColumn from "./BillingEndColumn";
 import createDeadlineColumn from "./DeadlineColumn";
@@ -22,9 +23,10 @@ import createPaymentDateColumn from "./PaymentDateColumn";
 export const getSubscriptionColumns = (ctx) => {
   const columns = [
     createCompanyNameColumn(),
-    createClientColumn(),
+    createClientColumn(ctx),
     createAssignColumn(ctx),
     createDepartmentsColumn(),
+    createTypesColumn(ctx),
     createBillingStartColumn(ctx),
     createBillingEndColumn(ctx),
     createDeadlineColumn(ctx),
@@ -70,6 +72,7 @@ export {
   createClientColumn,
   createAssignColumn,
   createDepartmentsColumn,
+  createTypesColumn,
   createBillingStartColumn,
   createBillingEndColumn,
   createDeadlineColumn,

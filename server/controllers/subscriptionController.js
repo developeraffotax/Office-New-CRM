@@ -1,7 +1,33 @@
+import mongoose from "mongoose";
 import labelModel from "../models/labelModel.js";
 import subscriptionModel from "../models/subscriptionModel.js";
+import userModel from "../models/userModel.js";
 import { isAdmin, isTeamLead } from "../utils/checkPermission.js";
 import { getUserAndJuniorIds, getUserAndJuniorNames } from "../utils/getUserAndJuniorIds.js";
+
+// Turns the `subscriptionTypes` sent by the client into a clean list of type
+// ids. Returns undefined when the field was not sent, so callers can leave the
+// stored value alone.
+const cleanTypeIds = (value) => {
+  if (!Array.isArray(value)) return undefined;
+
+  const ids = value
+    .map((item) => (item && typeof item === "object" ? item._id : item))
+    .filter((id) => mongoose.isObjectIdOrHexString(id))
+    .map(String);
+
+  return [...new Set(ids)];
+};
+
+// Everything the details popup shows.
+const withDetails = (query) =>
+  query
+    .populate("data")
+    .populate("subscriptionTypes")
+    // The schema's ref for these two does not match the user model's name,
+    // so the model is given here.
+    .populate({ path: "completedBy", model: userModel, select: "name" })
+    .populate({ path: "progressedBy", model: userModel, select: "name" });
 
 // Create Subscription
 export const createSubscription = async (req, res) => {
@@ -30,6 +56,7 @@ export const createSubscription = async (req, res) => {
       authCode,
       utr,
       job,
+      subscriptionTypes,
     } = req.body;
 
     if (!clientName) {
@@ -69,6 +96,7 @@ export const createSubscription = async (req, res) => {
       authCode,
       utr,
       job,
+      subscriptionTypes: cleanTypeIds(subscriptionTypes) || [],
     });
 
     res.status(200).send({
@@ -114,7 +142,7 @@ export const updateSubscription = async (req, res) => {
       authCode,
       utr,
       job,
-      
+      subscriptionTypes,
     } = req.body;
 
     if (!clientName) {
@@ -138,6 +166,9 @@ export const updateSubscription = async (req, res) => {
         message: "Subscription not found!",
       });
     }
+
+    // Only touched when the client sent the field.
+    const typeIds = cleanTypeIds(subscriptionTypes);
 
     const subscription = await subscriptionModel.findByIdAndUpdate(
       { _id: existingSub._id },
@@ -165,7 +196,16 @@ export const updateSubscription = async (req, res) => {
         authCode,
         utr,
         job,
-        
+        ...(typeIds
+          ? {
+              subscriptionTypes: typeIds,
+              // A type taken off the subscription is not a completed type
+              // of it any more.
+              completedTypes: (existingSub.completedTypes || [])
+                .map(String)
+                .filter((id) => typeIds.includes(id)),
+            }
+          : {}),
       },
       { new: true }
     );
@@ -312,7 +352,8 @@ export const fetchAllSubscription = async (req, res) => {
     const subscriptions = await subscriptionModel
       .find(filters)
       .sort({ createdAt: -1 })
-      .populate("data");
+      .populate("data")
+      .populate("subscriptionTypes");
 
     res.status(200).send({
       success: true,
@@ -333,7 +374,7 @@ export const fetchAllSubscription = async (req, res) => {
 export const fetchSingleSubscription = async (req, res) => {
   try {
     const subId = req.params.id;
-    const subscription = await subscriptionModel.findById(subId);
+    const subscription = await withDetails(subscriptionModel.findById(subId));
 
     res.status(200).send({
       success: true,
@@ -578,6 +619,69 @@ export const markSubscriptionCompleted = async (req, res) => {
   }
 };
 
+// Mark one type of a subscription as completed, or put it back in progress
+export const setSubscriptionTypeStatus = async (req, res) => {
+  try {
+    const { id: subId, typeId } = req.params;
+    const { status } = req.body;
+
+    if (!["completed", "in_progress"].includes(status)) {
+      return res.status(400).send({
+        success: false,
+        message: 'Status must be "completed" or "in_progress".',
+      });
+    }
+
+    if (
+      !mongoose.isObjectIdOrHexString(subId) ||
+      !mongoose.isObjectIdOrHexString(typeId)
+    ) {
+      return res.status(404).send({
+        success: false,
+        message: "Subscription not found!",
+      });
+    }
+
+    // Matches only when the subscription has this type.
+    const subscription = await withDetails(
+      subscriptionModel.findOneAndUpdate(
+        { _id: subId, subscriptionTypes: typeId },
+        status === "completed"
+          ? { $addToSet: { completedTypes: typeId } }
+          : { $pull: { completedTypes: typeId } },
+        { new: true }
+      )
+    );
+
+    if (!subscription) {
+      const exists = await subscriptionModel.exists({ _id: subId });
+
+      return res.status(404).send({
+        success: false,
+        message: exists
+          ? "This subscription does not have that type!"
+          : "Subscription not found!",
+      });
+    }
+
+    res.status(200).send({
+      success: true,
+      message:
+        status === "completed"
+          ? "Type marked as completed!"
+          : "Type marked as in progress!",
+      subscription,
+    });
+  } catch (error) {
+    console.log(error);
+    res.status(500).send({
+      success: false,
+      message: "Error while updating the type's status!",
+      error: error.message,
+    });
+  }
+};
+
 // Copy Subscription
 export const copySubscription = async (req, res) => {
   try {
@@ -607,6 +711,8 @@ export const copySubscription = async (req, res) => {
       ...subData,
       clientName: `${subData.clientName}`,
       progressStatus: "in_progress",
+      // The copy starts over: none of its types is done yet.
+      completedTypes: [],
     });
 
     res.status(200).send({

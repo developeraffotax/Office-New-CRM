@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+// Registers the model that `subscriptionTypes` is populated from.
+import "./subscriptionTypeModel.js";
 
 const jobSchema = new mongoose.Schema({
   jobName: {
@@ -119,6 +121,22 @@ const subScriptionSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    // What the subscription covers (Bookkeeping, Accounts, ...). Not the
+    // billing cycle: that is `subscription` above.
+    subscriptionTypes: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "SubscriptionType",
+      },
+    ],
+    // The types above whose work is done. A type that is not listed here is
+    // still in progress.
+    completedTypes: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "SubscriptionType",
+      },
+    ],
     note: {
       type: String,
       default: "",

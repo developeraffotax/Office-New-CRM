@@ -20,6 +20,10 @@ import {
   getSubscriptionTypes,
   updateSubscriptionType,
 } from "../controllers/subscriptionTypeController.js";
+import {
+  getAllSubscriptionActivity,
+  getSubscriptionActivity,
+} from "../controllers/subscriptionActivityController.js";
 
 const router = express.Router();
 
@@ -29,6 +33,11 @@ router.get("/types", requiredSignIn, getSubscriptionTypes);
 router.post("/types", requiredSignIn, createSubscriptionType);
 router.put("/types/:id", requiredSignIn, updateSubscriptionType);
 router.delete("/types/:id", requiredSignIn, deleteSubscriptionType);
+
+// Activity: what users did to subscriptions. The first one is for admins (the
+// controller checks), the second for whoever can see that subscription.
+router.get("/activity", requiredSignIn, getAllSubscriptionActivity);
+router.get("/:id/activity", requiredSignIn, getSubscriptionActivity);
 
 // Create Subscription
 router.post("/create/subscription", requiredSignIn, createSubscription);

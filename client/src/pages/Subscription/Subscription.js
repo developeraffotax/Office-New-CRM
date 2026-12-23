@@ -31,6 +31,7 @@ import SendEmailModal from "../../components/Tickets/SendEmailModal";
 import Reminder from "../../utlis/Reminder";
 import { useSearchParams } from "react-router-dom";
 import SubscriptionDetail from "./SubscriptionDetail";
+import { SubscriptionActivityDrawer } from "./SubscriptionActivity";
 import SubscriptionTypes from "./SubscriptionTypes";
 
 export default function Subscription() {
@@ -61,6 +62,10 @@ export default function Subscription() {
   // Details popup: { id, initialData } of the subscription it shows, or null
   const [detail, setDetail] = useState(null);
   const [detailRefreshKey, setDetailRefreshKey] = useState(0);
+  // Activity of every subscription (admins). The key goes up after each change
+  // made on this page, so an open panel shows it.
+  const [showActivity, setShowActivity] = useState(false);
+  const [activityKey, setActivityKey] = useState(0);
   const [rowSelection, setRowSelection] = useState({});
   // Bulk Change State
   const [isUpload, setIsUpdate] = useState(false);
@@ -181,6 +186,7 @@ useEffect(() => {
 
 // Silent refresh (no loader) used after updates
 const fetchSubscriptions = async () => {
+  setActivityKey((key) => key + 1);
   try {
     setSubscriptionData(await loadSubscriptions());
   } catch (error) {
@@ -721,6 +727,15 @@ const handleCopySubscription = async (id) => {
                 Types
               </button>
             )}
+            {isAdmin(auth) && (
+              <button
+                className={`${style.button1} text-[15px] `}
+                onClick={() => setShowActivity(true)}
+                style={{ padding: ".4rem 1rem" }}
+              >
+                Activity
+              </button>
+            )}
             <button
               className={`${style.button1} text-[15px] `}
               onClick={() => setShow(true)}
@@ -1049,6 +1064,16 @@ const handleCopySubscription = async (id) => {
               setSubscriptionId={setSubscriptionId}
             />
           </div>
+        )}
+
+        {/*----------Activity of every subscription (under the details popup)--------- */}
+        {showActivity && (
+          <SubscriptionActivityDrawer
+            refreshKey={activityKey}
+            escapeEnabled={!detail && !show}
+            onClose={() => setShowActivity(false)}
+            onOpenSubscription={(id) => setDetail({ id, initialData: null })}
+          />
         )}
 
         {/*----------Subscription Details--------- */}

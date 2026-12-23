@@ -1,5 +1,17 @@
 import React from "react";
 
+// The company's page on Companies House, found by its registration number.
+// The same link as the Company Name column on the Jobs page.
+const getCompanyUrl = (regNumber) => {
+  const number = String(regNumber ?? "").trim();
+
+  return number
+    ? `https://find-and-update.company-information.service.gov.uk/company/${encodeURIComponent(
+        number
+      )}`
+    : "";
+};
+
 export const createCompanyNameColumn = () => ({
   accessorKey: "companyName",
   minSize: 190,
@@ -27,11 +39,27 @@ export const createCompanyNameColumn = () => ({
       </div>
     );
   },
-  Cell: ({ cell }) => {
+  Cell: ({ cell, row }) => {
     const companyName = cell.getValue();
+    const companyUrl = getCompanyUrl(row.original?.regNumber);
+
     return (
-      <div className="cursor-pointer text-[#0078c8] hover:text-[#0053c8] w-full h-full flex items-center justify-start">
-        {companyName}
+      <div className="w-full h-full flex items-center justify-start">
+        {companyUrl ? (
+          <a
+            href={companyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open on Companies House"
+            onClick={(e) => e.stopPropagation()}
+            className="text-[#0078c8] hover:text-[#0053c8] hover:underline"
+          >
+            {companyName}
+          </a>
+        ) : (
+          // No registration number, so there is no page to open.
+          <span>{companyName}</span>
+        )}
       </div>
     );
   },

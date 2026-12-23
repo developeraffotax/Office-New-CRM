@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import subscriptionModel from "../models/subscriptionModel.js";
 import subscriptionTypeModel from "../models/subscriptionTypeModel.js";
 import { isAdmin } from "../utils/checkPermission.js";
+import { logSubscriptionTypeDeleted } from "../services/activityLog/subscriptionActivityService.js";
 
 const COLOR_PATTERN = /^#[0-9a-f]{3,8}$/i;
 
@@ -179,12 +180,21 @@ export const deleteSubscriptionType = async (req, res) => {
       });
     }
 
+    // The subscriptions that are about to lose it, for the activity log
+    const affected = await subscriptionModel
+      .find({ subscriptionTypes: type._id })
+      .select("clientName companyName")
+      .lean()
+      .catch(() => []);
+
     const { modifiedCount } = await subscriptionModel.updateMany(
       { $or: [{ subscriptionTypes: type._id }, { completedTypes: type._id }] },
       { $pull: { subscriptionTypes: type._id, completedTypes: type._id } }
     );
 
     await subscriptionTypeModel.findByIdAndDelete(type._id);
+
+    await logSubscriptionTypeDeleted(req, affected, type);
 
     res.status(200).send({
       success: true,

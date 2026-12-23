@@ -4,6 +4,15 @@ import subscriptionModel from "../models/subscriptionModel.js";
 import userModel from "../models/userModel.js";
 import { isAdmin, isTeamLead } from "../utils/checkPermission.js";
 import { getUserAndJuniorIds, getUserAndJuniorNames } from "../utils/getUserAndJuniorIds.js";
+import {
+  logBulkSubscriptionUpdate,
+  hasCompletedType,
+  logSubscriptionActivity,
+  logSubscriptionProgress,
+  logSubscriptionTypeStatus,
+  logSubscriptionUpdate,
+  snapshotSubscriptions,
+} from "../services/activityLog/subscriptionActivityService.js";
 
 // Turns the `subscriptionTypes` sent by the client into a clean list of type
 // ids. Returns undefined when the field was not sent, so callers can leave the
@@ -97,6 +106,11 @@ export const createSubscription = async (req, res) => {
       utr,
       job,
       subscriptionTypes: cleanTypeIds(subscriptionTypes) || [],
+    });
+
+    await logSubscriptionActivity(req, subscription, {
+      action: "created",
+      message: "created the subscription",
     });
 
     res.status(200).send({
@@ -210,6 +224,11 @@ export const updateSubscription = async (req, res) => {
       { new: true }
     );
 
+    await logSubscriptionUpdate(req, existingSub, subscription, {
+      lenientDates: true,
+      withTypes: true,
+    });
+
     res.status(200).send({
       success: true,
       message: "Subscription update successfully!",
@@ -270,6 +289,9 @@ export const updateSingleField = async (req, res) => {
       });
     }
 
+    // What it was before, for the activity log
+    const [previous] = await snapshotSubscriptions([subId]);
+
     const updatedSubscription = await subscriptionModel.findByIdAndUpdate(
       subId,
       { $set: updateFields },
@@ -282,6 +304,10 @@ export const updateSingleField = async (req, res) => {
         message: "Subscription not found!",
       });
     }
+
+    await logSubscriptionUpdate(req, previous, updatedSubscription, {
+      paths: Object.keys(updateFields),
+    });
 
      res.status(200).send({
       success: true,
@@ -406,6 +432,11 @@ export const deleteSubscription = async (req, res) => {
     }
     await subscriptionModel.findByIdAndDelete(isExisting._id);
 
+    await logSubscriptionActivity(req, isExisting, {
+      action: "deleted",
+      message: "deleted the subscription",
+    });
+
     res.status(200).send({
       success: true,
       message: "Subscription deleted successfully! ",
@@ -442,6 +473,11 @@ export const addDatalabel = async (req, res) => {
       { data: label._id },
       { new: true }
     );
+
+    await logSubscriptionUpdate(req, job, updateJob, {
+      paths: [],
+      withLabel: true,
+    });
 
     res.status(200).send({
       success: true,
@@ -492,13 +528,16 @@ export const updateBulkSubscription = async (req, res) => {
     if (lead) updateData["job.lead"] = lead;
     if (billingStart) updateData["job.billingStart"] = billingStart;
     if (billingEnd) updateData["job.billingEnd"] = billingEnd;
-    if (deadline) updateData.deadline = deadline;
+    // The deadline is part of the job, like the two billing dates
+    if (deadline) updateData["job.deadline"] = deadline;
     if (jobStatus) updateData.status = jobStatus;
     if (dataLabelId) updateData.data = dataLabelId;
     if (source) updateData.source = source;
     if (fee) updateData["job.fee"] = fee;
 
- 
+    // What the selected subscriptions were before, for the activity log
+    const previous = await snapshotSubscriptions(rowSelection);
+
     const updatedJobs = await subscriptionModel.updateMany(
       {
         _id: { $in: rowSelection },
@@ -506,6 +545,15 @@ export const updateBulkSubscription = async (req, res) => {
       { $set: updateData },
       { multi: true }
     );
+
+    if (updatedJobs.modifiedCount > 0) {
+      await logBulkSubscriptionUpdate(
+        req,
+        previous,
+        await snapshotSubscriptions(rowSelection),
+        { paths: Object.keys(updateData), withLabel: Boolean(dataLabelId) }
+      );
+    }
 
     // Check if any jobs were updated
     if (updatedJobs.modifiedCount === 0) {
@@ -568,6 +616,8 @@ export const markSubscriptionInProgress = async (req, res) => {
       { new: true }
     );
 
+    await logSubscriptionProgress(req, existingSub, subscription);
+
     res.status(200).send({
       success: true,
       message: "Subscription marked as in progress!",
@@ -603,6 +653,8 @@ export const markSubscriptionCompleted = async (req, res) => {
       { progressStatus: "completed", completedBy: userId, completedAt: new Date() },
       { new: true }
     );
+
+    await logSubscriptionProgress(req, existingSub, subscription);
 
     res.status(200).send({
       success: true,
@@ -642,6 +694,9 @@ export const setSubscriptionTypeStatus = async (req, res) => {
       });
     }
 
+    // What it was before, for the activity log
+    const [previous] = await snapshotSubscriptions([subId]);
+
     // Matches only when the subscription has this type.
     const subscription = await withDetails(
       subscriptionModel.findOneAndUpdate(
@@ -662,6 +717,23 @@ export const setSubscriptionTypeStatus = async (req, res) => {
           ? "This subscription does not have that type!"
           : "Subscription not found!",
       });
+    }
+
+    // Asking for the status a type already has changes nothing: not logged.
+    if (
+      !previous ||
+      hasCompletedType(previous, typeId) !== (status === "completed")
+    ) {
+      const type = (subscription.subscriptionTypes || []).find(
+        (item) => String(item?._id ?? item) === String(typeId)
+      );
+
+      await logSubscriptionTypeStatus(
+        req,
+        subscription,
+        type?.name ? type : { _id: typeId },
+        status
+      );
     }
 
     res.status(200).send({
@@ -713,6 +785,17 @@ export const copySubscription = async (req, res) => {
       progressStatus: "in_progress",
       // The copy starts over: none of its types is done yet.
       completedTypes: [],
+    });
+
+    await logSubscriptionActivity(req, copiedSubscription, {
+      action: "created",
+      message: "created the subscription as a copy",
+      meta: { copiedFrom: existingSub._id },
+    });
+    await logSubscriptionActivity(req, existingSub, {
+      action: "copied",
+      message: "copied the subscription",
+      meta: { copiedTo: copiedSubscription._id },
     });
 
     res.status(200).send({

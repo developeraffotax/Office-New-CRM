@@ -12,6 +12,7 @@ import { hasSubrole } from "../../utlis/checkPermission";
 import { isAdmin } from "../../utlis/isAdmin";
 import { useEscapeKey } from "../../utlis/useEscapeKey";
 import { getStatus } from "./utils/utils";
+import SubscriptionActivity from "./SubscriptionActivity";
 import TypeBoard from "./TypeBoard";
 import TypeChips, { getReadableTextColor, toIdSet } from "./TypeChips";
 
@@ -33,6 +34,11 @@ const getDuration = (start, end) => {
   if (isNaN(months)) return "";
   return months > 0 ? `${months} Month${months > 1 ? "s" : ""}` : "Expired";
 };
+
+const TABS = [
+  { key: "details", label: "Details" },
+  { key: "activity", label: "Activity" },
+];
 
 // A titled box. Holds label/value rows unless `list` is false.
 const Section = ({ title, children, className = "", list = true }) => (
@@ -99,6 +105,10 @@ export default function SubscriptionDetail({
 
   const [draggingType, setDraggingType] = useState(false);
 
+  const [tab, setTab] = useState("details");
+  // Goes up when something was done here, so the Activity tab loads again.
+  const [activityKey, setActivityKey] = useState(0);
+
   // Only the answer to the newest request is used.
   const requestRef = useRef(0);
   // Type moves being saved right now.
@@ -161,6 +171,7 @@ export default function SubscriptionDetail({
       await loadSubscription();
     } finally {
       setActing(false);
+      setActivityKey((key) => key + 1);
     }
   };
 
@@ -206,6 +217,7 @@ export default function SubscriptionDetail({
       // Once every move is saved, show what the server has.
       if (pendingMovesRef.current === 0) {
         loadSubscription();
+        setActivityKey((key) => key + 1);
         if (typeof onChanged === "function") onChanged();
       }
     }
@@ -223,6 +235,12 @@ export default function SubscriptionDetail({
     if (typeof value === "object") return value.name || "";
     return users.find((user) => user._id === value)?.name || "";
   };
+
+  const problemNotice = problem ? (
+    <p className="mb-3 rounded-md border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-gray-700">
+      {problem}
+    </p>
+  ) : null;
 
   return (
     <div
@@ -330,141 +348,188 @@ export default function SubscriptionDetail({
           </div>
         </div>
 
+        {/* ---------Tabs------ */}
+        <div
+          role="tablist"
+          aria-label="Subscription sections"
+          className="flex gap-5 px-4 sm:px-5 bg-white border-b border-gray-200"
+        >
+          {TABS.map(({ key, label: tabLabel }) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              onClick={() => setTab(key)}
+              className={`-mb-px border-b-2 py-2 text-sm font-medium transition-colors ${
+                tab === key
+                  ? "border-orange-500 text-gray-900"
+                  : "border-transparent text-gray-500 hover:text-gray-800"
+              }`}
+            >
+              {tabLabel}
+            </button>
+          ))}
+        </div>
+
         {/* ---------Body------ */}
-        <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4">
-          {problem && (
-            <p className="mb-3 rounded-md border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-gray-700">
-              {problem}
-            </p>
-          )}
+        {/* The Details tab gives the popup its height, also while the Activity
+            tab covers it: switching tabs never resizes or moves the popup. */}
+        <div className="relative flex flex-1 flex-col min-h-[min(22rem,50vh)]">
+          <div
+            role="tabpanel"
+            aria-label="Details"
+            aria-hidden={tab !== "details"}
+            className={`flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-4 ${
+              tab === "details" ? "" : "invisible"
+            }`}
+          >
+            {problemNotice}
 
-          {loading && !subscription && (
-            <div className="flex items-center justify-center py-16">
-              <Loader />
-            </div>
-          )}
+            {loading && !subscription && (
+              <div className="flex items-center justify-center py-16">
+                <Loader />
+              </div>
+            )}
 
-          {subscription && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-              <Section title="Types" className="md:col-span-2" list={false}>
-                <TypeBoard
-                  types={subscription.subscriptionTypes}
-                  completedIds={subscription.completedTypes}
-                  canComplete={scope.markCompleted}
-                  canReopen={scope.markInProgress}
-                  onMove={moveType}
-                  onDraggingChange={setDraggingType}
-                />
-              </Section>
+            {subscription && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                <Section title="Types" className="md:col-span-2" list={false}>
+                  <TypeBoard
+                    types={subscription.subscriptionTypes}
+                    completedIds={subscription.completedTypes}
+                    canComplete={scope.markCompleted}
+                    canReopen={scope.markInProgress}
+                    onMove={moveType}
+                    onDraggingChange={setDraggingType}
+                  />
+                </Section>
 
-              <Section title="Subscription">
-                <Row label="Departments">{job.jobName}</Row>
-                <Row label="Subscription">{subscription.subscription}</Row>
-                <Row label="Status">
-                  <span
-                    className={`inline-block rounded-full px-3 py-[2px] text-[12px] text-white ${
-                      dueStatus === "Due"
-                        ? "bg-green-500"
-                        : dueStatus === "Overdue"
-                        ? "bg-red-500"
-                        : "bg-gray-400"
-                    }`}
-                  >
-                    {dueStatus}
-                  </span>
-                </Row>
-                <Row label="Job Status">{subscription.status}</Row>
-                <Row label="Billing Start">{formatDate(job.billingStart)}</Row>
-                <Row label="Billing End">{formatDate(job.billingEnd)}</Row>
-                <Row label="Deadline">{formatDate(job.deadline)}</Row>
-                <Row label="Time">
-                  {getDuration(job.billingStart, job.billingEnd)}
-                </Row>
-                <Row label="Payment Date">
-                  {formatDate(subscription.paymentDate)}
-                </Row>
-                <Row label="Fee">{job.fee}</Row>
-                <Row label="Hours">{job.hours}</Row>
-                <Row label="Assign">{job.jobHolder}</Row>
-                <Row label="Owner">{job.lead}</Row>
-                <Row label="POC">
-                  {label?.name ? (
+                <Section title="Subscription">
+                  <Row label="Departments">{job.jobName}</Row>
+                  <Row label="Subscription">{subscription.subscription}</Row>
+                  <Row label="Status">
                     <span
-                      className="inline-block rounded-md px-2 py-[2px] text-[12px]"
-                      style={{
-                        background: label.color || "#e5e7eb",
-                        color: getReadableTextColor(label.color || "#e5e7eb"),
-                      }}
+                      className={`inline-block rounded-full px-3 py-[2px] text-[12px] text-white ${
+                        dueStatus === "Due"
+                          ? "bg-green-500"
+                          : dueStatus === "Overdue"
+                          ? "bg-red-500"
+                          : "bg-gray-400"
+                      }`}
                     >
-                      {label.name}
+                      {dueStatus}
                     </span>
-                  ) : null}
-                </Row>
-                <Row label="Source">{subscription.source}</Row>
-                {isCompleted && (
-                  <>
-                    <Row label="Completed At">
-                      {formatDate(subscription.completedAt)}
-                    </Row>
-                    <Row label="Completed By">
-                      {userName(subscription.completedBy)}
-                    </Row>
-                  </>
-                )}
-              </Section>
-
-              <div className="flex flex-col gap-4">
-                <Section title="Client">
-                  <Row label="Client Name">{subscription.clientName}</Row>
-                  <Row label="Company Name">{subscription.companyName}</Row>
-                  <Row label="Reg Number">{subscription.regNumber}</Row>
-                  {isAdmin(auth) && (
-                    <Row label="Email">{subscription.email}</Row>
+                  </Row>
+                  <Row label="Job Status">{subscription.status}</Row>
+                  <Row label="Billing Start">{formatDate(job.billingStart)}</Row>
+                  <Row label="Billing End">{formatDate(job.billingEnd)}</Row>
+                  <Row label="Deadline">{formatDate(job.deadline)}</Row>
+                  <Row label="Time">
+                    {getDuration(job.billingStart, job.billingEnd)}
+                  </Row>
+                  <Row label="Payment Date">
+                    {formatDate(subscription.paymentDate)}
+                  </Row>
+                  <Row label="Fee">{job.fee}</Row>
+                  <Row label="Hours">{job.hours}</Row>
+                  <Row label="Assign">{job.jobHolder}</Row>
+                  <Row label="Owner">{job.lead}</Row>
+                  <Row label="POC">
+                    {label?.name ? (
+                      <span
+                        className="inline-block rounded-md px-2 py-[2px] text-[12px]"
+                        style={{
+                          background: label.color || "#e5e7eb",
+                          color: getReadableTextColor(label.color || "#e5e7eb"),
+                        }}
+                      >
+                        {label.name}
+                      </span>
+                    ) : null}
+                  </Row>
+                  <Row label="Source">{subscription.source}</Row>
+                  {isCompleted && (
+                    <>
+                      <Row label="Completed At">
+                        {formatDate(subscription.completedAt)}
+                      </Row>
+                      <Row label="Completed By">
+                        {userName(subscription.completedBy)}
+                      </Row>
+                    </>
                   )}
-                  <Row label="Client Type">{subscription.clientType}</Row>
-                  <Row label="Partner">{subscription.partner}</Row>
-                  <Row label="Country">{subscription.country}</Row>
-                  <Row label="Hours">{subscription.totalHours}</Row>
-                  <Row label="Fee">{subscription.fee}</Row>
-                  <Row label="Date">{formatDate(subscription.currentDate)}</Row>
                 </Section>
 
-                <Section title="Login Information">
-                  <LoginRow
-                    label="CT"
-                    user={subscription.ctLogin}
-                    password={subscription.ctPassword}
-                  />
-                  <LoginRow
-                    label="PYE"
-                    user={subscription.pyeLogin}
-                    password={subscription.pyePassword}
-                  />
-                  <LoginRow
-                    label="TR"
-                    user={subscription.trLogin}
-                    password={subscription.trPassword}
-                  />
-                  <LoginRow
-                    label="VAT"
-                    user={subscription.vatLogin}
-                    password={subscription.vatPassword}
-                  />
-                </Section>
+                <div className="flex flex-col gap-4">
+                  <Section title="Client">
+                    <Row label="Client Name">{subscription.clientName}</Row>
+                    <Row label="Company Name">{subscription.companyName}</Row>
+                    <Row label="Reg Number">{subscription.regNumber}</Row>
+                    {isAdmin(auth) && (
+                      <Row label="Email">{subscription.email}</Row>
+                    )}
+                    <Row label="Client Type">{subscription.clientType}</Row>
+                    <Row label="Partner">{subscription.partner}</Row>
+                    <Row label="Country">{subscription.country}</Row>
+                    <Row label="Hours">{subscription.totalHours}</Row>
+                    <Row label="Fee">{subscription.fee}</Row>
+                    <Row label="Date">{formatDate(subscription.currentDate)}</Row>
+                  </Section>
 
-                <Section title="Tax Number">
-                  <Row label="Authentication Code">{subscription.authCode}</Row>
-                  <Row label="UTR">{subscription.utr}</Row>
+                  <Section title="Login Information">
+                    <LoginRow
+                      label="CT"
+                      user={subscription.ctLogin}
+                      password={subscription.ctPassword}
+                    />
+                    <LoginRow
+                      label="PYE"
+                      user={subscription.pyeLogin}
+                      password={subscription.pyePassword}
+                    />
+                    <LoginRow
+                      label="TR"
+                      user={subscription.trLogin}
+                      password={subscription.trPassword}
+                    />
+                    <LoginRow
+                      label="VAT"
+                      user={subscription.vatLogin}
+                      password={subscription.vatPassword}
+                    />
+                  </Section>
+
+                  <Section title="Tax Number">
+                    <Row label="Authentication Code">{subscription.authCode}</Row>
+                    <Row label="UTR">{subscription.utr}</Row>
+                  </Section>
+                </div>
+
+                <Section title="Note" className="md:col-span-2" list={false}>
+                  <div className="px-3 py-2 text-sm text-gray-900 whitespace-pre-wrap break-words">
+                    {subscription.note || (
+                      <span className="text-gray-300">-</span>
+                    )}
+                  </div>
                 </Section>
               </div>
+            )}
+          </div>
 
-              <Section title="Note" className="md:col-span-2" list={false}>
-                <div className="px-3 py-2 text-sm text-gray-900 whitespace-pre-wrap break-words">
-                  {subscription.note || (
-                    <span className="text-gray-300">-</span>
-                  )}
-                </div>
-              </Section>
+          {tab === "activity" && (
+            <div
+              role="tabpanel"
+              aria-label="Activity"
+              className="absolute inset-0 overflow-y-auto px-4 sm:px-5 py-4"
+            >
+              {problemNotice}
+              <div className="rounded-lg border border-gray-200 bg-white px-4 py-4">
+                <SubscriptionActivity
+                  subscriptionId={subscriptionId}
+                  refreshKey={refreshKey + activityKey}
+                />
+              </div>
             </div>
           )}
         </div>

@@ -699,7 +699,8 @@ export default function Filters({
               </span>
             </button>
 
-            {isAdmin && <PendingApprovalsButton />}
+            {/* hides itself unless this user has automations whose drafts they approve */}
+            <PendingApprovalsButton />
 
             <ContextMenu
               trigger={

@@ -100,7 +100,7 @@ async function sendFollowUp({ scheduleId }) {
         bodyText: draft.content, // <-- adjust to your AI output shape
         followUpNumber: n,
       });
-      // pause the clock until an admin decides
+      // pause the clock until the automation's creator decides
       await FollowUpSchedule.updateOne({ _id: schedule._id }, { $set: { nextRunAt: null } });
       return;
     }

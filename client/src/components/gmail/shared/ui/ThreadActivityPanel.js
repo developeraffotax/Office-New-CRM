@@ -9,10 +9,15 @@ import {
   IoMailOpenOutline,
   IoMailOutline,
   IoMailUnreadOutline,
+  IoPauseOutline,
   IoPersonOutline,
+  IoPlayOutline,
   IoPricetagOutline,
+  IoRepeatOutline,
+  IoSparklesOutline,
   IoStar,
   IoStarOutline,
+  IoStopCircleOutline,
   IoSyncOutline,
   IoTicketOutline,
   IoTrashOutline,
@@ -65,6 +70,75 @@ const EVENT_CONFIG = {
     icon: <IoTrashOutline className="text-red-500" />,
     bgColor: "bg-red-50",
   },
+
+  // Email automation (auto-reply / follow-ups)
+  automation_created: {
+    label: "Started the email automation",
+    showSettings: true,
+    icon: <IoRepeatOutline className="text-orange-500" />,
+    bgColor: "bg-orange-50",
+  },
+  automation_updated: {
+    label: "Updated the email automation",
+    showSettings: true,
+    icon: <IoRepeatOutline className="text-orange-500" />,
+    bgColor: "bg-orange-50",
+  },
+  automation_paused: {
+    label: "Paused the email automation",
+    icon: <IoPauseOutline className="text-gray-500" />,
+    bgColor: "bg-gray-50",
+  },
+  automation_resumed: {
+    label: "Resumed the email automation",
+    icon: <IoPlayOutline className="text-emerald-500" />,
+    bgColor: "bg-emerald-50",
+  },
+  automation_stopped: {
+    label: "Stopped the email automation",
+    icon: <IoStopCircleOutline className="text-red-500" />,
+    bgColor: "bg-red-50",
+  },
+  // Sent by the AI: the name shows as "Affotax-AI (creator)"
+  auto_reply_sent: {
+    label: "Sent an automated reply",
+    showRecipient: true,
+    icon: <IoSparklesOutline className="text-violet-500" />,
+    bgColor: "bg-violet-50",
+  },
+  auto_followup_sent: {
+    label: "Sent automated follow-up",
+    showRecipient: true,
+    icon: <IoSparklesOutline className="text-violet-500" />,
+    bgColor: "bg-violet-50",
+  },
+};
+
+// Who did it. AI sends are shown as "Affotax-AI (user who created the automation)".
+const getActorName = (act) => {
+  const meta = act.metadata || {};
+  const userName = act.performedBy?.name || "";
+  if (!meta.byAi) return userName || "System";
+
+  const creator = userName || meta.createdByName;
+  const ai = meta.aiName || "Affotax-AI";
+  return creator ? `${ai} (${creator})` : ai;
+};
+
+// "Follow-up every 5 days, max 3 · Auto-reply · Approval by John"
+const describeAutomation = (meta = {}) => {
+  const parts = [];
+  if (meta.autoFollowUp) {
+    const days = meta.frequencyDays;
+    parts.push(`Follow-up every ${days} day${days > 1 ? "s" : ""}, max ${meta.maxFollowUps}`);
+  }
+  if (meta.autoReply) parts.push("Auto-reply");
+  parts.push(
+    meta.requireApproval
+      ? `Approval by ${meta.createdByName || "the creator"}`
+      : "Sends without approval",
+  );
+  return parts.join(" · ");
 };
 
 const getActivityConfig = (action) => {
@@ -138,18 +212,25 @@ function renderEvent(act) {
   const event = EVENT_CONFIG[act.action];
   if (!event) return act.field || "System Update";
 
+  const meta = act.metadata || {};
+
   // "to" can be a string or a list of addresses
   const recipient = event.showRecipient
-    ? [].concat(act.metadata?.to || []).join(", ")
+    ? [].concat(meta.to || []).join(", ")
     : "";
 
   return (
     <span className="text-gray-700">
       {event.label}
+      {meta.followUpNumber ? ` #${meta.followUpNumber}` : ""}
       {recipient && (
         <>
           {" "}to <span className="font-semibold text-gray-900">{recipient}</span>
         </>
+      )}
+      {meta.byAi && meta.approved && " (approved draft)"}
+      {event.showSettings && (
+        <span className="mt-0.5 block text-xs text-gray-500">{describeAutomation(meta)}</span>
       )}
     </span>
   );
@@ -267,7 +348,7 @@ export default function ThreadActivityPanel({ threadId, onClose }) {
                       <div className="flex min-w-0 flex-col pt-0.5">
                         <div className="flex items-center gap-2 mb-0.5">
                           <span className="text-xs font-bold text-gray-900 leading-none">
-                            {act.performedBy?.name || "System"}
+                            {getActorName(act)}
                           </span>
                           <span className="text-[10px] text-gray-400 font-medium">
                             {moment(act.createdAt).fromNow()}

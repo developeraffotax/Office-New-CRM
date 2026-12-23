@@ -18,7 +18,7 @@ export async function attachAutomation(threads = []) {
     threadId: { $in: threads.map((t) => t.threadId) },
   })
     .select(
-      "companyName threadId status stopReason lastError autoReply autoFollowUp frequencyDays maxFollowUps sentCount maxAutoReplies replyCount nextRunAt",
+      "companyName threadId status stopReason lastError autoReply autoFollowUp frequencyDays maxFollowUps sentCount maxAutoReplies replyCount nextRunAt createdByName",
     )
     .lean();
 
@@ -53,6 +53,7 @@ export async function attachAutomation(threads = []) {
         replyCount: s.replyCount,
         maxAutoReplies: s.maxAutoReplies,
         nextRunAt: s.nextRunAt,
+        createdByName: s.createdByName || "",
         pending,
       },
     };

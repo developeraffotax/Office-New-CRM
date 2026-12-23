@@ -5,9 +5,26 @@ import PendingAutoEmail from "../models/PendingAutoEmail.js";
 import { computeFirstRun, isValidZone } from "../utils/followUpTime.js";
 import mongoose from "mongoose"; // add if missing
 import AiProject from "../../aiModule/models/aiProject.js"; // adjust path
+import { logThreadEvent } from "../services/threadActivity.service.js";
 
 
 const addDays = (d) => new Date(Date.now() + d * 86400000);
+
+// What the thread timeline shows next to "started / updated email automation"
+const settingsOf = (s) => ({
+  autoReply: s.autoReply,
+  autoFollowUp: s.autoFollowUp,
+  requireApproval: s.requireApproval,
+  frequencyDays: s.frequencyDays,
+  maxFollowUps: s.maxFollowUps,
+  createdByName: s.createdByName || "",
+});
+
+const STATUS_ACTIVITY = {
+  pause: "automation_paused",
+  resume: "automation_resumed",
+  cancel: "automation_stopped",
+};
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -75,8 +92,13 @@ export async function upsertFollowUp(req, res) {
       if (nextRunAt <= new Date()) return bad(res, "Start date/time is in the past");
     }
 
-    const existing = await FollowUpSchedule.findOne({ companyName, threadId }).select("status").lean();
+    const existing = await FollowUpSchedule.findOne({ companyName, threadId })
+      .select("status createdBy")
+      .lean();
     const keepProgress = existing && ["active", "paused"].includes(existing.status);
+    // Editing a running automation keeps its creator: that is who gets asked to approve drafts.
+    // Starting one (first time, or again after it stopped) makes the current user the creator.
+    const keepCreator = keepProgress && existing.createdBy;
 
     const set = {
       emailThreadId: thread._id,
@@ -92,9 +114,11 @@ export async function upsertFollowUp(req, res) {
       nextRunAt,
       customInstructions: String(customInstructions).slice(0, 800),
       projectId: cleanProjectId,
-      createdBy: req.user.user._id,
-      createdByName: req.user.user.name,
     };
+    if (!keepCreator) {
+      set.createdBy = req.user.user._id;
+      set.createdByName = req.user.user.name;
+    }
     if (!keepProgress) {
       set.sentCount = 0;
       set.replyCount = 0;
@@ -105,6 +129,15 @@ export async function upsertFollowUp(req, res) {
       { $set: set },
       { upsert: true, new: true },
     );
+
+    await logThreadEvent({
+      threadId,
+      companyName,
+      action: keepProgress ? "automation_updated" : "automation_created",
+      performedBy: req.user.user._id,
+      metadata: settingsOf(schedule),
+    });
+
     res.json({ success: true, schedule });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -151,5 +184,14 @@ export async function setFollowUpStatus(req, res) {
   else return res.status(400).json({ success: false, message: "Invalid action" });
 
   await s.save();
+
+  await logThreadEvent({
+    threadId,
+    companyName,
+    action: STATUS_ACTIVITY[action],
+    performedBy: req.user.user._id,
+    metadata: { createdByName: s.createdByName || "" },
+  });
+
   res.json({ success: true, schedule: s });
 }

@@ -41,6 +41,8 @@ const FollowUpScheduleSchema = new mongoose.Schema(
     customInstructions: { type: String, default: "", maxlength: 800 },
     projectId: { type: mongoose.Schema.Types.ObjectId, ref: "aiProject", default: null },
 
+    // Who started the automation. Kept when someone else edits it while it runs.
+    // This user approves its drafts and is named on everything the AI sends.
     createdBy: { type: mongoose.Schema.Types.ObjectId },
     createdByName: String,
 
@@ -51,5 +53,6 @@ const FollowUpScheduleSchema = new mongoose.Schema(
 
 FollowUpScheduleSchema.index({ companyName: 1, threadId: 1 }, { unique: true });
 FollowUpScheduleSchema.index({ status: 1, autoFollowUp: 1, nextRunAt: 1 });
+FollowUpScheduleSchema.index({ createdBy: 1 }); // "my pending approvals" lookups
 
 export default mongoose.model("FollowUpSchedule", FollowUpScheduleSchema);

@@ -33,8 +33,12 @@ function getDetails(a) {
     lines.push(`Follow-up every ${a.frequencyDays}d: ${a.sentCount}/${a.maxFollowUps} sent`);
     lines.push(a.nextRunAt ? `Next follow-up: ${fmt(a.nextRunAt)}` : "Follow-up timer starts after our next message");
   }
-  if (a.pending) lines.push(`${a.pending} draft${a.pending > 1 ? "s" : ""} awaiting admin approval`);
+  if (a.pending) {
+    const whose = a.createdByName ? `${a.createdByName}'s ` : "";
+    lines.push(`${a.pending} draft${a.pending > 1 ? "s" : ""} awaiting ${whose}approval`);
+  }
   if (a.state === "failed" && a.lastError) lines.push(`Error: ${a.lastError}`);
+  if (a.createdByName) lines.push(`Created by ${a.createdByName}`);
   return lines;
 }
 

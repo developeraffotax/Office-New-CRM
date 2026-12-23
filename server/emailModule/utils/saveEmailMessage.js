@@ -7,13 +7,15 @@ export const saveEmailMessage = async ({
   userName,
   companyName,
   sentFrom,
-  interactionType
+  interactionType,
+  onBehalfOf, // AI sends: name of the user who created the automation
 }) => {
   try {
     await EmailMessage.create({
       gmailThreadId,
       gmailMessageId,
       senderName: userName,
+      ...(onBehalfOf ? { onBehalfOf } : {}),
       companyName,
       sentFrom,
       interactionType

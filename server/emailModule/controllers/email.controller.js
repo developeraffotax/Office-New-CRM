@@ -12,6 +12,7 @@ import { createNotification } from "../utils/createNotification.js";
 import { emitToAll, emitToUser } from "../../utils/socketEmitter.js";
 import Comment from "../models/Comment.js";
 import EmailMessage from "../models/EmailMessage.js";
+import FollowUpSchedule from "../models/FollowUpSchedule.js";
 import { trackUserUsageById } from "../../services/user.service.js";
 import { logThreadActivity, logThreadEvent } from "../services/threadActivity.service.js";
 import { attachAutomation } from "../utils/attachAutomation.js";
@@ -1398,6 +1399,8 @@ export const getMailboxUserCounts = async (req, res) => {
 
 
 
+const AUTO_SOURCES = ["CRM-AutoFollowUp", "CRM-AutoReply"];
+
 export const getThreadMessageUsers = async (req, res) => {
   try {
     const { threadId, companyName } = req.query;
@@ -1414,12 +1417,23 @@ export const getThreadMessageUsers = async (req, res) => {
       companyName: companyName,
     });
 
+    // AI messages saved before onBehalfOf existed: fall back to the automation's creator
+    const isAuto = (msg) => AUTO_SOURCES.includes(msg.sentFrom);
+    const schedule = messages.some((msg) => isAuto(msg) && !msg.onBehalfOf)
+      ? await FollowUpSchedule.findOne({ companyName, threadId }).select("createdByName").lean()
+      : null;
+
     const messageUserMap = {};
 
     messages.forEach((msg) => {
+      const onBehalfOf = msg.onBehalfOf || (isAuto(msg) && schedule?.createdByName) || "";
+      const senderName = msg.senderName || "";
+
       messageUserMap[msg.gmailMessageId] = {
-        senderName: msg.senderName || "",
+        // "Affotax-AI (John)": the views print this after "Sent by"
+        senderName: senderName && onBehalfOf ? `${senderName} (${onBehalfOf})` : senderName,
         sentFrom: msg.sentFrom || "",
+        onBehalfOf,
       };
     });
 

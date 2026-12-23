@@ -5,6 +5,10 @@ import { sendThreadEmail } from "./sendThreadEmail.service.js";
 import { followUpQueue } from "../jobs/queues/followUp.queue.js";
 import { computeNextRun } from "../utils/followUpTime.js";
 import { getSocketEmitter } from "../../utils/getSocketEmitter.js";
+import { logThreadEvent } from "./threadActivity.service.js";
+
+// Name shown on messages and thread activity for anything the automation sends
+export const AI_SENDER = "Affotax-AI";
 
 /* ---------------- helpers ---------------- */
 
@@ -103,7 +107,8 @@ const toAddressList = (value) => {
 
 /* ---------------- sending (worker + approval controller) ---------------- */
 
-export async function sendAutoEmail({ schedule, kind, messages, bodyText }) {
+// `approved` = a person approved this draft first (otherwise it went out on its own)
+export async function sendAutoEmail({ schedule, kind, messages, bodyText, approved = false }) {
   const last = messages[messages.length - 1];
   const subject = /^re:/i.test(last.subject) ? last.subject : `Re: ${last.subject}`;
 
@@ -125,15 +130,33 @@ export async function sendAutoEmail({ schedule, kind, messages, bodyText }) {
       References: [last.references, last.messageId].filter(Boolean).join(" "),
     },
     attachments: [],
-    // userName: schedule.createdByName || "Automation",
-    userName:  "Affotax-AI",
+    // shown as "Sent by Affotax-AI (creator) • CRM-AutoFollowUp"
+    userName: AI_SENDER,
+    onBehalfOf: schedule.createdByName || "",
     sentFrom: kind === "reply" ? "CRM-AutoReply" : "CRM-AutoFollowUp",
+  });
+
+  // Thread timeline entry, shown as "Affotax-AI (creator)". Never throws.
+  await logThreadEvent({
+    threadId: schedule.threadId,
+    companyName: schedule.companyName,
+    action: kind === "reply" ? "auto_reply_sent" : "auto_followup_sent",
+    performedBy: schedule.createdBy,
+    metadata: {
+      byAi: true,
+      aiName: AI_SENDER,
+      createdByName: schedule.createdByName || "",
+      to,
+      gmailMessageId,
+      approved,
+      ...(kind === "followup" ? { followUpNumber: schedule.sentCount + 1 } : {}),
+    },
   });
 
   return gmailMessageId;
 }
 
-// Counts a follow-up (sent or skipped by an admin) and schedules the next one.
+// Counts a follow-up (sent, or rejected by its creator) and schedules the next one.
 export async function advanceFollowUp(schedule, { sent, gmailMessageId = "" }) {
   const n = schedule.sentCount + 1;
   const done = n >= schedule.maxFollowUps;

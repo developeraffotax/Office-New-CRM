@@ -91,7 +91,7 @@ export default function PendingApprovals() {
 
       {!items.length && (
         <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
-          Nothing waiting for approval.
+          Nothing waiting for your approval. Drafts from automations you created show up here.
         </div>
       )}
 
@@ -122,6 +122,12 @@ export default function PendingApprovals() {
                   </p>
                 </div>
                 <p className="mt-1 truncate text-xs text-gray-500">To: {item.to}</p>
+                {item.createdByName && (
+                  <p className="mt-0.5 truncate text-xs text-gray-500">
+                    Automation created by{" "}
+                    <span className="font-medium text-gray-700">{item.createdByName}</span>
+                  </p>
+                )}
               </div>
 
               {/* adjust to your thread route */}

@@ -28,7 +28,7 @@ function extractParticipants(to) {
 export async function sendThreadEmail({
   companyName, threadId, to, cc, bcc, replyTo,
   html, quotedHtml, headers, attachments,
-  userName, sentFrom,
+  userName, sentFrom, onBehalfOf,
 }) {
   const emailThread = await EmailThread.findOne({ companyName, threadId })
     .select("participants").lean();
@@ -53,7 +53,7 @@ export async function sendThreadEmail({
   await saveEmailMessage({
     gmailThreadId: threadId,
     gmailMessageId: response?.data?.id,
-    userName, companyName, sentFrom, interactionType,
+    userName, companyName, sentFrom, interactionType, onBehalfOf,
   });
 
   return { gmailMessageId: response?.data?.id };

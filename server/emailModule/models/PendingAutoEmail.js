@@ -12,7 +12,7 @@ const PendingAutoEmailSchema = new mongoose.Schema(
 
     to: String,
     draftBody: { type: String, required: true }, // what the AI wrote
-    finalBody: String, // what was actually sent (after admin edits)
+    finalBody: String, // what was actually sent (after the approver's edits)
     basedOnMessageId: { type: String, required: true }, // Gmail id of the last message when drafted
 
     status: {

@@ -46,7 +46,7 @@ export default function PendingApprovalsButton() {
 
 
 
-  if (!canApprove) return null; // only approvers see it
+  if (!canApprove) return null; // only users whose own automations ask for approval see it
 
   return (
     <IconButtonWithBadge

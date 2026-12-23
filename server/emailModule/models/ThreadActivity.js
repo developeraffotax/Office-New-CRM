@@ -27,6 +27,15 @@ const ThreadActivitySchema = new mongoose.Schema(
         "status_changed",
         "lead_changed",
         "ticket_changed",
+
+        // email automation (auto-reply / follow-ups)
+        "automation_created",
+        "automation_updated",
+        "automation_paused",
+        "automation_resumed",
+        "automation_stopped",
+        "auto_reply_sent",
+        "auto_followup_sent",
       ],
     },
 

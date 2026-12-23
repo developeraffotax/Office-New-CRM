@@ -9,6 +9,9 @@ const EmailMessageSchema = new mongoose.Schema(
     },
     gmailMessageId: String,
     senderName: String,
+    // AI sends only: the user whose automation sent it. Kept apart from senderName,
+    // because the KPI tables and charts group by senderName.
+    onBehalfOf: String,
 
     sentFrom: {
       type: String,

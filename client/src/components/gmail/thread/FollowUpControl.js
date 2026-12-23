@@ -17,6 +17,7 @@ import { HiXMark } from "react-icons/hi2";
 import { IoBookmarkOutline } from "react-icons/io5";
 import AiProjectManager from "../../ai/AiProjects/AiProjectManager"; // adjust path
 import { Link } from "react-router-dom";
+import { useSelector } from "react-redux";
 import { useClickOutside } from "../../../utlis/useClickOutside";
 
 const API = `${process.env.REACT_APP_API_URL}/api/v1/gmail/followups`;
@@ -91,8 +92,7 @@ function Check({ checked, onChange, label, hint, icon: Icon }) {
 }
 
 export default function FollowUpControl({ companyName, threadId }) {
-
-
+  const me = useSelector((state) => state.auth.auth?.user);
 
   const [open, setOpen] = useState(false);
   const [schedule, setSchedule] = useState(null);
@@ -187,6 +187,13 @@ export default function FollowUpControl({ companyName, threadId }) {
         .join(" + ") + (schedule.status === "paused" ? " (paused)" : "")
     : "Auto email";
 
+  // The creator approves the drafts. Editing a running automation keeps its creator;
+  // starting one makes you the creator.
+  const creatorName = schedule?.createdByName || "";
+  const isCreator = !!schedule?.createdBy && String(schedule.createdBy) === String(me?.id);
+  const willBeMine = !live || !schedule.createdBy || isCreator;
+  const creatorPossessive = creatorName ? `${creatorName}'s` : "the creator's";
+
   // display only: decides whether the status panel has anything to show
   const hasStatus =
     (live && (schedule.autoFollowUp || schedule.autoReply)) ||
@@ -198,6 +205,7 @@ export default function FollowUpControl({ companyName, threadId }) {
       {/* Trigger */}
       <button
         onClick={() => setOpen((o) => !o)}
+        title={live && creatorName ? `Created by ${creatorName}` : undefined}
         className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm transition ${
           live && schedule.status === "active"
             ? "border-orange-300 bg-orange-50 text-orange-600 hover:bg-orange-100"
@@ -230,7 +238,15 @@ export default function FollowUpControl({ companyName, threadId }) {
               </span>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-gray-800">Email automation</p>
-                <p className="truncate text-xs text-gray-500">Auto-reply and follow-ups for this thread</p>
+                <p className="truncate text-xs text-gray-500">
+                  {live && creatorName ? (
+                    <>
+                      Created by <span className="font-medium text-gray-700">{creatorName}</span>
+                    </>
+                  ) : (
+                    "Auto-reply and follow-ups for this thread"
+                  )}
+                </p>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -351,8 +367,16 @@ export default function FollowUpControl({ companyName, threadId }) {
               icon={FiShield}
               checked={form.requireApproval}
               onChange={(v) => set({ requireApproval: v })}
-              label="Ask admin approval before sending"
-              hint="The AI writes the draft; an admin approves or edits it."
+              label={
+                willBeMine
+                  ? "Ask for my approval before sending"
+                  : `Ask for ${creatorPossessive} approval before sending`
+              }
+              hint={
+                willBeMine
+                  ? "The AI writes the draft; you approve or edit it before it goes out."
+                  : `The AI writes the draft; ${creatorName || "the creator"} approves or edits it before it goes out.`
+              }
             />
 
             {/* AI project */}
@@ -425,10 +449,16 @@ export default function FollowUpControl({ companyName, threadId }) {
 
                 {pending > 0 && (
                   <div className="flex w-full items-center justify-between gap-2 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs text-blue-600">
-                    <p>{pending} draft awaiting approval</p>
-                    <Link to={`/pending-approvals`} className="font-semibold underline-offset-2 hover:underline">
-                      View
-                    </Link>
+                    <p>
+                      {pending} draft{pending > 1 ? "s" : ""} awaiting{" "}
+                      {isCreator ? "your" : creatorPossessive} approval
+                    </p>
+                    {/* only the creator can open and decide on them */}
+                    {isCreator && (
+                      <Link to={`/pending-approvals`} className="font-semibold underline-offset-2 hover:underline">
+                        View
+                      </Link>
+                    )}
                   </div>
                 )}
 

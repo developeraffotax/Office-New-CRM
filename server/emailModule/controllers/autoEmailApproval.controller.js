@@ -1,10 +1,16 @@
 // ai/controllers/autoEmailApproval.controller.js
 import mongoose from "mongoose";
-import { fetchThreadMessages } from "../../aiModule/utils/utils.js";
 import FollowUpSchedule from "../models/FollowUpSchedule.js";
 import PendingAutoEmail from "../models/PendingAutoEmail.js";
 
-import { advanceFollowUp, recordAutoSend, sendAutoEmail } from "../services/followUp.service.js";
+import {
+  advanceFollowUp,
+  describeError,
+  loadThread,
+  recordAutoSend,
+  sendAutoEmail,
+  stopForMissingThread,
+} from "../services/followUp.service.js";
 
 const forbid = (res) => res.status(403).json({ success: false, message: "Not allowed" });
 const conflict = (res, message) => res.status(409).json({ success: false, message });
@@ -93,7 +99,18 @@ export async function approvePending(req, res) {
     if (!draft) return conflict(res, "Already handled");
 
     const schedule = await FollowUpSchedule.findById(draft.scheduleId);
-    const messages = await fetchThreadMessages(draft.threadId, draft.companyName);
+    const { messages, gone } = await loadThread(draft.threadId, draft.companyName);
+
+    // The thread was deleted (in Trash, or no longer in Gmail): there is nothing to reply on
+    if (gone) {
+      await PendingAutoEmail.updateOne({ _id: draft._id }, { $set: { status: "stale" } });
+      if (schedule) await stopForMissingThread(schedule, gone);
+      return conflict(
+        res,
+        "This email thread was deleted, so the draft was discarded and its automation stopped.",
+      );
+    }
+
     const last = messages[messages.length - 1];
 
     // The thread moved on since the draft was written: don't send stale text
@@ -119,7 +136,7 @@ export async function approvePending(req, res) {
 
     res.json({ success: true });
   } catch (err) {
-    console.error("approvePending failed:", err);
+    console.error("approvePending failed:", describeError(err));
     // back to pending so it can be retried
     if (draft) {
       await PendingAutoEmail.updateOne(

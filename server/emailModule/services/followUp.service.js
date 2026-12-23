@@ -6,9 +6,17 @@ import { followUpQueue } from "../jobs/queues/followUp.queue.js";
 import { computeNextRun } from "../utils/followUpTime.js";
 import { getSocketEmitter } from "../../utils/getSocketEmitter.js";
 import { logThreadEvent } from "./threadActivity.service.js";
+import { fetchThreadMessages } from "../../aiModule/utils/utils.js";
 
 // Name shown on messages and thread activity for anything the automation sends
 export const AI_SENDER = "Affotax-AI";
+
+// Text for the log. Never print a Google API error object itself: it carries the whole
+// request, including the mailbox's "Authorization: Bearer ..." access token.
+export const describeError = (err) => {
+  const status = err?.response?.status || err?.status;
+  return `${status ? `[${status}] ` : ""}${err?.stack || err?.message || err}`;
+};
 
 /* ---------------- helpers ---------------- */
 
@@ -35,6 +43,38 @@ export function isAutomatedSender(fromEmail = "", headers = []) {
 
 export const supersedePending = (scheduleId) =>
   PendingAutoEmail.updateMany({ scheduleId, status: "pending" }, { $set: { status: "stale" } });
+
+/* ---------------- the thread in Gmail ---------------- */
+
+const isNotFound = (err) => Number(err?.code) === 404 || err?.response?.status === 404;
+
+// Gmail's copy of the thread. `gone` is set when there is nothing left to write on: the thread
+// was deleted for good (Gmail answers 404) or sits in Trash, which is where deleting it in the
+// CRM puts it. Any other Gmail error is thrown, so the caller retries.
+export async function loadThread(threadId, companyName) {
+  let messages;
+  try {
+    messages = await fetchThreadMessages(threadId, companyName);
+  } catch (err) {
+    if (!isNotFound(err)) throw err;
+    return { messages: [], gone: "thread_not_found" };
+  }
+
+  if (!messages.length) return { messages, gone: "thread_not_found" };
+  if (messages.every((m) => m.labelIds?.includes("TRASH"))) {
+    return { messages, gone: "thread_deleted" };
+  }
+  return { messages, gone: "" };
+}
+
+// Ends the automation of a thread that no longer exists, and drops its drafts: they can't be sent.
+export async function stopForMissingThread(schedule, stopReason) {
+  await FollowUpSchedule.updateOne(
+    { _id: schedule._id, status: { $in: ["active", "paused"] } },
+    { $set: { status: "stopped", stopReason, nextRunAt: null, lastError: "" } },
+  );
+  await supersedePending(schedule._id);
+}
 
 /* ---------------- called from the reply controller ---------------- */
 

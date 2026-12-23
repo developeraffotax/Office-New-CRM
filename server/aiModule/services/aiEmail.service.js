@@ -5,6 +5,7 @@ import { createSystemPrompt } from "../controllers/prompts2/systemPrompt/createS
 import { createUserPrompt } from "../controllers/prompts2/userPrompt/createUserPrompt.js";
 import aiProject from "../models/aiProject.js";
 import { buildProjectContext } from "../utils/buildProjectContext.js";
+import { parseEmailDraft } from "../utils/parseEmailDraft.js";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
@@ -46,5 +47,7 @@ export async function generateEmailDraft({
 
   // console.log("OpenAI response:", completion.choices[0].message.content);
 
-  return JSON.parse(completion.choices[0].message.content); // throws on bad JSON
+  // throws when the answer holds no usable draft, so nothing half-written is ever sent
+  const choice = completion.choices?.[0];
+  return parseEmailDraft(choice?.message?.content, choice?.finish_reason);
 }

@@ -2,7 +2,7 @@
 // ai/workers/followUp.worker.js
 import { Worker } from "bullmq";
 import FollowUpSchedule from "../../models/FollowUpSchedule.js";
-import { fetchThreadMessages, getActionType } from "../../../aiModule/utils/utils.js";
+import { getActionType } from "../../../aiModule/utils/utils.js";
 import { REPLY } from "../../../aiModule/constants.js";
 import { connection } from "../../../utils/ioredis.js";
 import { generateEmailDraft } from "../../../aiModule/services/aiEmail.service.js";
@@ -10,8 +10,11 @@ import { FOLLOWUP_QUEUE, followUpQueue } from "../queues/followUp.queue.js";
 import {
   advanceFollowUp,
   createPendingDraft,
+  describeError,
+  loadThread,
   recordAutoSend,
   sendAutoEmail,
+  stopForMissingThread,
 } from "../../services/followUp.service.js";
 
 const LEASE_MS = 30 * 60 * 1000; // if a follow-up run crashes, it retries after this
@@ -21,8 +24,14 @@ const MAX_FAILS = 3;
 const REPLY_HINT =
   "Automated reply to the client's latest email. Don't promise anything or quote prices; if a human decision is needed, say the team will follow up.\n";
 
-const stop = (id, stopReason) =>
-  FollowUpSchedule.updateOne({ _id: id }, { $set: { status: "stopped", stopReason } });
+// The thread was deleted (in Trash, or no longer in Gmail at all): nothing to retry, the
+// automation ends here and says why.
+async function stopGone(schedule, reason) {
+  console.warn(
+    `[followup-worker] thread ${schedule.threadId} (${schedule.companyName}) is gone: ${reason}. Automation stopped.`,
+  );
+  await stopForMissingThread(schedule, reason);
+}
 
 // client answered: the follow-up sequence starts over the next time WE send something
 const disarm = (id) =>
@@ -74,8 +83,8 @@ async function sendFollowUp({ scheduleId }) {
   if (!schedule) return;
 
   try {
-    const messages = await fetchThreadMessages(schedule.threadId, schedule.companyName);
-    if (!messages.length) return stop(schedule._id, "thread_not_found");
+    const { messages, gone } = await loadThread(schedule.threadId, schedule.companyName);
+    if (gone) return await stopGone(schedule, gone);
     // safety net if the webhook lagged: the client answered, so don't follow up
     if (getActionType(messages) === REPLY) return disarm(schedule._id);
 
@@ -117,7 +126,10 @@ async function sendFollowUp({ scheduleId }) {
     });
     await advanceFollowUp(schedule, { sent: true, gmailMessageId });
   } catch (err) {
-    console.error("[followup-worker] follow-up failed:", err);
+    console.error(
+      `[followup-worker] follow-up failed (schedule ${schedule._id}, thread ${schedule.threadId}):`,
+      describeError(err),
+    );
     const failCount = schedule.failCount + 1;
     await FollowUpSchedule.updateOne(
       { _id: schedule._id },
@@ -139,7 +151,8 @@ async function sendAutoReply({ scheduleId, messageId }) {
   if (!schedule || schedule.replyCount >= schedule.maxAutoReplies) return;
 
   try {
-    const messages = await fetchThreadMessages(schedule.threadId, schedule.companyName);
+    const { messages, gone } = await loadThread(schedule.threadId, schedule.companyName);
+    if (gone) return await stopGone(schedule, gone); // no retry: the thread will not come back
     const last = messages[messages.length - 1];
 
     // Only answer the exact email that triggered this job, and only if nobody
@@ -167,7 +180,10 @@ async function sendAutoReply({ scheduleId, messageId }) {
     });
     await recordAutoSend(schedule, "reply", gmailMessageId);
   } catch (err) {
-    console.error("[followup-worker] auto-reply failed:", err);
+    console.error(
+      `[followup-worker] auto-reply failed (schedule ${schedule._id}, thread ${schedule.threadId}):`,
+      describeError(err),
+    );
     await FollowUpSchedule.updateOne(
       { _id: schedule._id },
       { $set: { lastError: err.message?.slice(0, 300) || "unknown" } },

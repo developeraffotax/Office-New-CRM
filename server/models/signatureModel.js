@@ -13,6 +13,8 @@ const SignatureSchema = new mongoose.Schema(
     html: { type: String, required: true },
     // tags: [{ type: String, trim: true }],
     is_default: { type: Boolean, default: false },
+    // Users who can see and use this signature. Empty = only admins see it.
+    assignedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: "Users" }],
   },
   {
     timestamps: true,

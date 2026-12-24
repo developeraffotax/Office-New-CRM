@@ -69,8 +69,11 @@ export default function ComposeWindow({ open, onClose, companyName, onSent, lead
   const { data: templates = [], isError: templatesFailed } = useGetTemplatesQuery(companyName, {
     skip: !companyName,
   });
+  // Signatures are the ones assigned to the logged-in user. They are asked for again each
+  // time the window opens, so one assigned or removed since then is picked up without a reload.
   const { data: signatures = [], isError: signaturesFailed } = useGetSignaturesQuery(companyName, {
-    skip: !companyName,
+    skip: !companyName || !open,
+    refetchOnMountOrArgChange: true,
   });
 
   useEffect(() => {

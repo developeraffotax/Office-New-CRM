@@ -1,24 +1,62 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { Icon } from "./Icon";
+import { VisualEditor } from "./VisualEditor";
+import { UserAvatar, UserPicker, mergeUsers } from "./UserPicker";
 
-export function EditorModal({ sig, onSave, onClose, saving }) {
-  const [name,      setName]      = useState(sig?.name || "");
-  const [company, setCompany] = useState(sig?.company || "");
-  const [html,      setHtml]      = useState(sig?.html || "");
-  const [tagsInput, setTagsInput] = useState(sig?.tags?.join(", ") || "");
-  const [isDefault, setIsDefault] = useState(sig?.is_default || false);
-  const [tab,       setTab]       = useState("code");
+const TABS = [
+  { id: "visual", label: "Visual", icon: "pen" },
+  { id: "code", label: "Code", icon: "code" },
+  { id: "preview", label: "Preview", icon: "eye" },
+];
+
+// sig     = the signature being edited (null for a new one)
+// initial = starting values for a new signature (used by "Duplicate")
+export function EditorModal({ sig, initial, users = [], usersLoading = false, onSave, onClose, saving }) {
+  const base = sig || initial || null;
+
+  const [name,      setName]      = useState(base?.name || "");
+  const [company, setCompany] = useState(base?.company || "");
+  const [html,      setHtml]      = useState(base?.html || "");
+  const [tagsInput, setTagsInput] = useState(base?.tags?.join(", ") || "");
+  const [isDefault, setIsDefault] = useState(base?.is_default || false);
+  const [assigned,  setAssigned]  = useState(() =>
+    (base?.assignedUsers || []).map((u) => String(u?._id || u)),
+  );
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [tab,       setTab]       = useState("visual");
   const textareaRef               = useRef();
+  const pickerRef                 = useRef(null);
+
+  // Users already on the signature stay in the list even if they are inactive now
+  const userOptions = useMemo(
+    () => mergeUsers(users, base?.assignedUsers),
+    [users, base?.assignedUsers],
+  );
+  const assignedUsers = useMemo(() => {
+    const byId = new Map(userOptions.map((u) => [String(u._id), u]));
+    return assigned.map((id) => byId.get(id)).filter(Boolean);
+  }, [assigned, userOptions]);
+
+  // Close the user list when clicking anywhere else
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const handle = (e) => {
+      if (!pickerRef.current?.contains(e.target)) setPickerOpen(false);
+    };
+    document.addEventListener("mousedown", handle);
+    return () => document.removeEventListener("mousedown", handle);
+  }, [pickerOpen]);
 
   const handleSave = () => {
-    onSave({ 
+    onSave({
       name,
-      html, 
+      html,
       company,
-      is_default: isDefault });
+      is_default: isDefault,
+      assignedUsers: assigned });
   };
 
-  const disabled = saving || !name.trim() || !html.trim();
+  const disabled = saving || !name.trim() || !html.trim() || !company;
 
   return (
     <div className="fixed inset-0 z-[1000] flex items-center justify-center p-6"
@@ -44,10 +82,10 @@ export function EditorModal({ sig, onSave, onClose, saving }) {
             className="flex items-center justify-center w-8 h-8 rounded-lg"
             style={{ background: "rgba(234,88,12,0.1)" }}
           >
-            <Icon name={sig ? "edit-2" : "plus"} size={15} style={{ color: "#ea580c" }} />
+            <Icon name={sig ? "edit" : "plus"} size={15} style={{ color: "#ea580c" }} />
           </div>
           <span className="flex-1 font-semibold text-[15px]" style={{ color: "#111", letterSpacing: "-0.01em" }}>
-            {sig ? "Edit Signature" : "New Signature"}
+            {sig ? "Edit Signature" : initial ? "Duplicate Signature" : "New Signature"}
           </span>
           <button
             onClick={onClose}
@@ -189,11 +227,90 @@ export function EditorModal({ sig, onSave, onClose, saving }) {
             </div>
           </div>
 
-          {/* Code / Preview tabs */}
+          {/* Assigned users */}
+          <div className="flex flex-col gap-1.5">
+            <label style={{ fontSize: "11px", fontWeight: 600, color: "#888", letterSpacing: "0.07em", textTransform: "uppercase" }}>
+              Assigned users
+            </label>
+            <div ref={pickerRef} className="relative">
+              <div
+                role="button"
+                tabIndex={0}
+                aria-expanded={pickerOpen}
+                aria-label="Assigned users"
+                onClick={() => setPickerOpen(v => !v)}
+                onKeyDown={e => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPickerOpen(v => !v); }
+                }}
+                className="flex flex-wrap items-center gap-1.5 cursor-pointer"
+                style={{
+                  minHeight: "42px",
+                  background: "#f8f8f8",
+                  border: `1px solid ${pickerOpen ? "#ea580c" : "#e8e8e8"}`,
+                  borderRadius: "10px",
+                  padding: "6px 10px",
+                  transition: "border-color 0.15s",
+                }}
+              >
+                {assignedUsers.length === 0 ? (
+                  <span style={{ fontSize: "13px", color: "#999", padding: "0 4px" }}>
+                    Nobody yet — only admins see this signature
+                  </span>
+                ) : (
+                  assignedUsers.map(u => (
+                    <span
+                      key={u._id}
+                      className="inline-flex items-center gap-1.5 bg-white border border-[#e4e2dc] rounded-full pl-0.5 pr-1 py-0.5 text-[12px] text-[#333]"
+                    >
+                      <UserAvatar user={u} size={20} />
+                      <span className="max-w-[140px] truncate">{u.name}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${u.name}`}
+                        title="Remove"
+                        onClick={e => {
+                          e.stopPropagation();
+                          setAssigned(list => list.filter(id => id !== String(u._id)));
+                        }}
+                        className="flex items-center justify-center w-4 h-4 rounded-full text-[#999] hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        <Icon name="x" size={10} />
+                      </button>
+                    </span>
+                  ))
+                )}
+                <span className="ml-auto flex items-center gap-1 text-[12px] font-semibold text-orange-600 pl-2">
+                  <Icon name="users" size={13} />
+                  {pickerOpen ? "Done" : assignedUsers.length ? "Change" : "Assign"}
+                </span>
+              </div>
+
+              {pickerOpen && (
+                <div
+                  className="absolute left-0 right-0 z-20 mt-1.5 p-3 bg-white rounded-xl border border-[#e4e2dc]"
+                  style={{ boxShadow: "0 16px 40px rgba(0,0,0,0.16)" }}
+                >
+                  <UserPicker
+                    users={userOptions}
+                    value={assigned}
+                    onChange={setAssigned}
+                    loading={usersLoading}
+                    maxHeight={240}
+                  />
+                </div>
+              )}
+            </div>
+            <span style={{ fontSize: "11.5px", color: "#999" }}>
+              Only these users see this signature and can attach it to their emails.
+            </span>
+          </div>
+
+          {/* Visual / Code / Preview tabs */}
           <div className="flex flex-col gap-3">
             {/* Tab bar */}
             <div style={{ display: "flex", gap: "4px" }}>
-              {["code", "preview"].map(t => (
+              {TABS.map(({ id: t, label, icon }) => (
                 <button
                   key={t}
                   onClick={() => setTab(t)}
@@ -221,14 +338,16 @@ export function EditorModal({ sig, onSave, onClose, saving }) {
                         }),
                   }}
                 >
-                  <Icon name={t === "code" ? "code" : "eye"} size={12} />
-                  {t.charAt(0).toUpperCase() + t.slice(1)}
+                  <Icon name={icon} size={12} />
+                  {label}
                 </button>
               ))}
             </div>
 
             {/* Tab content */}
-            {tab === "code" ? (
+            {tab === "visual" ? (
+              <VisualEditor value={html} onChange={setHtml} height={400} />
+            ) : tab === "code" ? (
               <textarea
                 ref={textareaRef}
                 value={html}

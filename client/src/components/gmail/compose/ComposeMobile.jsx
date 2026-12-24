@@ -60,9 +60,10 @@ export default function ComposeMobile({ open, onClose, companyName, onSent, lead
     companyName,
     { skip: !companyName }
   );
+  // Signatures assigned to the logged-in user, asked for again each time compose opens
   const { data: signatures = [], isError: signaturesFailed } = useGetSignaturesQuery(
     companyName,
-    { skip: !companyName }
+    { skip: !companyName || !open, refetchOnMountOrArgChange: true }
   );
 
   useEffect(() => {

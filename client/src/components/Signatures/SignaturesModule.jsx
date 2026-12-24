@@ -1,20 +1,32 @@
 import { useState, useEffect, useCallback } from "react";
-import { signaturesApi } from "./api/signaturesApi";
- 
+import { useDispatch } from "react-redux";
+import { signaturesApi, apiError } from "./api/signaturesApi";
+import { api } from "../../redux/api/api";
+
 import { Icon }          from "./components/Icon";
 import { Toaster }       from "./components/Toaster";
 import { SignatureCard } from "./components/SignatureCard";
 import { EditorModal }   from "./components/EditorModal";
 import { DeleteConfirm } from "./components/DeleteConfirm";
+import { AssignUsersModal } from "./components/AssignUsersModal";
 import { useToast } from "./components/useToast";
 
 export default function SignaturesModule() {
+  const dispatch = useDispatch();
   const [signatures,   setSignatures]   = useState([]);
   const [loading,      setLoading]      = useState(true);
+  const [loaded,       setLoaded]       = useState(false); // first answer from the server is in
   const [search,       setSearch]       = useState("");
   const [editTarget,   setEditTarget]   = useState(null); // null | "new" | sig
+  const [draft,        setDraft]        = useState(null); // starting values of a duplicate
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [assignTarget, setAssignTarget] = useState(null);
   const [saving,       setSaving]       = useState(false);
+  // Admins manage every signature; everyone else only sees the ones assigned to them.
+  // The server decides, and enforces it again on every change.
+  const [canManage,    setCanManage]    = useState(false);
+  const [users,        setUsers]        = useState([]);
+  const [usersLoading, setUsersLoading] = useState(false);
   const { toasts, toast }               = useToast();
 
   // ── Load ────────────────────────────────────────────────────────────────────
@@ -23,6 +35,8 @@ export default function SignaturesModule() {
     try {
       const res = await signaturesApi.list(q ? { search: q } : {});
       setSignatures(res.data || []);
+      setCanManage(!!res.canManage);
+      setLoaded(true);
     } catch {
       toast("Failed to load signatures", "error");
     } finally {
@@ -38,7 +52,31 @@ export default function SignaturesModule() {
     return () => clearTimeout(t);
   }, [search, load]);
 
+  // Users a signature can be assigned to (only an admin assigns)
+  useEffect(() => {
+    if (!canManage) return;
+    let cancelled = false;
+    setUsersLoading(true);
+    signaturesApi.users()
+      .then(list => { if (!cancelled) setUsers(list); })
+      .catch(() => { if (!cancelled) toast("Failed to load users", "error"); })
+      .finally(() => { if (!cancelled) setUsersLoading(false); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canManage]);
+
+  // The compose and reply windows keep their own cached list of signatures; refresh it
+  const afterChange = () => {
+    dispatch(api.util.invalidateTags(["Signature"]));
+    load(search);
+  };
+
   // ── CRUD ────────────────────────────────────────────────────────────────────
+  const closeEditor = () => {
+    setEditTarget(null);
+    setDraft(null);
+  };
+
   const handleSave = async (data) => {
     setSaving(true);
     try {
@@ -51,10 +89,10 @@ export default function SignaturesModule() {
         if (res.error) throw new Error(res.error);
         toast("Signature updated ✓");
       }
-      setEditTarget(null);
-      load(search);
+      closeEditor();
+      afterChange();
     } catch (err) {
-      toast(err.message, "error");
+      toast(apiError(err), "error");
     } finally {
       setSaving(false);
     }
@@ -65,9 +103,9 @@ export default function SignaturesModule() {
       await signaturesApi.remove(deleteTarget._id);
       toast("Signature deleted");
       setDeleteTarget(null);
-      load(search);
-    } catch {
-      toast("Delete failed", "error");
+      afterChange();
+    } catch (err) {
+      toast(apiError(err, "Delete failed"), "error");
     }
   };
 
@@ -75,13 +113,44 @@ export default function SignaturesModule() {
     try {
       await signaturesApi.setDefault(id);
       toast("Default updated ✓");
-      load(search);
-    } catch {
-      toast("Failed to set default", "error");
+      afterChange();
+    } catch (err) {
+      toast(apiError(err, "Failed to set default"), "error");
     }
   };
 
- 
+  const handleAssign = async (userIds) => {
+    setSaving(true);
+    try {
+      await signaturesApi.assign(assignTarget._id, userIds);
+      toast(userIds.length ? "Users assigned ✓" : "Signature unassigned");
+      setAssignTarget(null);
+      afterChange();
+    } catch (err) {
+      toast(apiError(err, "Failed to assign users"), "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Opens the editor on a copy. Nothing is created until it is saved, and the copy starts
+  // with nobody assigned, ready to be changed for another person.
+  const handleDuplicate = (sig) => {
+    setDraft({
+      name: `${sig.name} (copy)`,
+      company: sig.company,
+      html: sig.html,
+      is_default: false,
+      assignedUsers: [],
+    });
+    setEditTarget("new");
+  };
+
+  const emptyText = search
+    ? "No signatures match your search"
+    : canManage
+      ? "No signatures yet — create one to get started"
+      : "No signature has been assigned to you yet. Ask an admin to assign one.";
 
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
@@ -97,7 +166,9 @@ export default function SignaturesModule() {
                 <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z" />
               </svg>
             </div>
-            <span className="font-semibold text-[18px] text-[#1a1916] tracking-tight ">Signatures</span>
+            <span className="font-semibold text-[18px] text-[#1a1916] tracking-tight ">
+              {!loaded || canManage ? "Signatures" : "My Signatures"}
+            </span>
           </div>
 
           {/* Search */}
@@ -114,21 +185,23 @@ export default function SignaturesModule() {
           </div>
 
           {/* New button */}
-          <div className="ml-auto">
-            <button
-              onClick={() => setEditTarget("new")}
-              className="bg-orange-600 hover:bg-orange-700 text-white border-none rounded-[9px] px-4 py-2 cursor-pointer  text-[12px] flex items-center gap-1.5 transition-colors duration-150"
-            >
-              <Icon name="plus" size={14} />
-              New Signature
-            </button>
-          </div>
+          {canManage && (
+            <div className="ml-auto">
+              <button
+                onClick={() => setEditTarget("new")}
+                className="bg-orange-600 hover:bg-orange-700 text-white border-none rounded-[9px] px-4 py-2 cursor-pointer  text-[12px] flex items-center gap-1.5 transition-colors duration-150"
+              >
+                <Icon name="plus" size={14} />
+                New Signature
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Content */}
         <div className="p-7 max-w-[1100px] mx-auto">
 
-           
+
 
           {/* Grid */}
           {loading ? (
@@ -137,9 +210,9 @@ export default function SignaturesModule() {
             <div className="text-center py-20">
               <div className="text-[#e4e2dc] text-5xl mb-4">✉</div>
               <div className="text-[#444] font-mono text-[13px]">
-                {search ? "No signatures match your search" : "No signatures yet — create one to get started"}
+                {emptyText}
               </div>
-              {!search && (
+              {!search && canManage && (
                 <button
                   onClick={() => setEditTarget("new")}
                   className="mt-5 bg-transparent border border-[#3a2070] text-orange-600 rounded-[9px] px-[18px] py-[9px] cursor-pointer font-mono text-[13px] transition-all"
@@ -151,12 +224,15 @@ export default function SignaturesModule() {
           ) : (
             <div className="grid gap-3.5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(360px, 1fr))" }}>
               {signatures.map(sig => (
-                <div key={sig.id} className="animate-[fadeIn_0.2s_ease]">
+                <div key={sig._id} className="animate-[fadeIn_0.2s_ease]">
                   <SignatureCard
                     sig={sig}
+                    canManage={canManage}
                     onEdit={setEditTarget}
                     onDelete={setDeleteTarget}
                     onSetDefault={handleSetDefault}
+                    onAssign={setAssignTarget}
+                    onDuplicate={handleDuplicate}
                   />
                 </div>
               ))}
@@ -169,8 +245,11 @@ export default function SignaturesModule() {
       {editTarget && (
         <EditorModal
           sig={editTarget === "new" ? null : editTarget}
+          initial={editTarget === "new" ? draft : null}
+          users={users}
+          usersLoading={usersLoading}
           onSave={handleSave}
-          onClose={() => setEditTarget(null)}
+          onClose={closeEditor}
           saving={saving}
         />
       )}
@@ -179,6 +258,16 @@ export default function SignaturesModule() {
           sig={deleteTarget}
           onConfirm={handleDelete}
           onClose={() => setDeleteTarget(null)}
+        />
+      )}
+      {assignTarget && (
+        <AssignUsersModal
+          sig={assignTarget}
+          users={users}
+          usersLoading={usersLoading}
+          onSave={handleAssign}
+          onClose={() => setAssignTarget(null)}
+          saving={saving}
         />
       )}
 

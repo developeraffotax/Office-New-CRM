@@ -2,6 +2,7 @@
 // The automation editor card. Rendered inside the thread header popover and inside the
 // admin panel's modal; all state comes from useFollowUp().
 import { useMemo } from "react";
+import { useSelector } from "react-redux";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import {
@@ -19,6 +20,7 @@ import { HiXMark } from "react-icons/hi2";
 import { IoBookmarkOutline } from "react-icons/io5";
 import AiProjectManager from "../../ai/AiProjects/AiProjectManager"; // adjust path
 import { useGetSignaturesQuery } from "../../../redux/api/signaturesApi";
+import { isAdmin } from "../../../utlis/checkPermission";
 
 const FREQS = [1, 2, 3, 5, 7, 10, 14, 30];
 
@@ -111,11 +113,13 @@ export default function FollowUpPanel({ fu, onClose, onSaved, className = "" }) 
   } = fu;
 
   // Signatures module. One cached request shared with the compose window; a signature belongs
-  // to one company, so only this mailbox's are offered.
+  // to one company, so only this mailbox's are offered. The server sends only the signatures
+  // assigned to the logged-in user (an admin gets all of them).
   const company = (fu.companyName || "").toLowerCase();
+  const me = useSelector((state) => state.auth.auth?.user);
   const { data: allSignatures = [], isLoading: signaturesLoading } = useGetSignaturesQuery(
     fu.companyName,
-    { skip: !fu.companyName },
+    { skip: !fu.companyName, refetchOnMountOrArgChange: true },
   );
   const signatures = useMemo(
     () => allSignatures.filter((s) => s.company === company),
@@ -381,7 +385,7 @@ export default function FollowUpPanel({ fu, onClose, onSaved, className = "" }) 
                 another and save.
               </p>
             )}
-            {!signaturesLoading && !signatures.length && !readOnly && (
+            {!signaturesLoading && !signatures.length && !readOnly && isAdmin(me) && (
               <p className="mt-1.5 text-xs text-gray-500">
                 No signatures for this company yet.{" "}
                 <Link
@@ -390,6 +394,11 @@ export default function FollowUpPanel({ fu, onClose, onSaved, className = "" }) 
                 >
                   Add one
                 </Link>
+              </p>
+            )}
+            {!signaturesLoading && !signatures.length && !readOnly && !isAdmin(me) && (
+              <p className="mt-1.5 text-xs text-gray-500">
+                No signature of this company is assigned to you. Ask an admin to assign one.
               </p>
             )}
           </div>

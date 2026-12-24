@@ -7,6 +7,7 @@ import AiProject from "../../aiModule/models/aiProject.js";
 import Signature from "../../models/signatureModel.js";
 import { computeFirstRun, computeRetimedRun, isValidZone } from "../utils/followUpTime.js";
 import { getAutomationAccess } from "../utils/automationAccess.js";
+import { canUseSignature, getSignatureAccess } from "../../utils/signatureAccess.js";
 import { logThreadEvent } from "../services/threadActivity.service.js";
 import { loadSignature, supersedePending } from "../services/followUp.service.js";
 import { escapeRegex } from "../../utils/escapeRegex.js";
@@ -122,10 +123,11 @@ export async function upsertFollowUp(req, res) {
     // (a browser tab opened before this option existed) leaves a running automation's choice alone.
     const signatureGiven = req.body.signatureId !== undefined;
     const cleanSignatureId = req.body.signatureId || null;
+    let signature = null;
     if (cleanSignatureId) {
       if (!mongoose.isValidObjectId(cleanSignatureId)) return bad(res, "Invalid signature");
 
-      const signature = await Signature.findById(cleanSignatureId).select("company").lean();
+      signature = await Signature.findById(cleanSignatureId).select("company assignedUsers").lean();
       if (!signature) return bad(res, "Signature not found");
       if (signature.company !== companyName.toLowerCase()) {
         return bad(res, "Signature belongs to a different company");
@@ -150,6 +152,17 @@ export async function upsertFollowUp(req, res) {
       if (live && !access.isAdmin) return forbidden(res, ownerOnly(existing));
       if (!live && !access.canUse)
         return forbidden(res, "You don't have permission to set up email automation");
+    }
+
+    // A signature can be picked only by a user it is assigned to (an admin can pick any).
+    // The choice a running automation already has is left alone, so its other settings can
+    // still be edited after the signature was unassigned from its creator.
+    const keepsSignature =
+      live && String(existing.signatureId || "") === String(cleanSignatureId || "");
+    if (signature && !keepsSignature) {
+      if (!canUseSignature(signature, await getSignatureAccess(req))) {
+        return forbidden(res, "This signature is not assigned to you");
+      }
     }
 
     const set = {

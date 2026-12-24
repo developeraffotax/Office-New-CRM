@@ -3,10 +3,12 @@ import { useSelector, useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { getUserSettings, updateUserSettings } from "../../redux/slices/settingsSlice";
+import { isAdmin } from "../../utlis/checkPermission";
 
 export default function UserSettings() {
   const dispatch = useDispatch();
   const userId = useSelector((state) => state.auth.auth.user?.id);
+  const canManageSignatures = useSelector((state) => isAdmin(state.auth.auth.user));
   const { settings, isLoading } = useSelector((state) => state.settings);
   const navigate = useNavigate();
 
@@ -120,7 +122,7 @@ export default function UserSettings() {
               onClick={() => navigate("/settings/signatures")}
               className="text-orange-500 font-medium py-2 rounded-lg transition max-w-[200px]"
             >
-              Manage Signatures
+              {canManageSignatures ? "Manage Signatures" : "My Signatures"}
             </button>
           </Section>
 

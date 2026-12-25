@@ -5,6 +5,7 @@ import { BiLoaderCircle } from "react-icons/bi";
 import axios from "axios";
 import { CompactSelect } from "../../pages/Jobs/utils/CompactSelect";
 import { trimPayload } from "../../pages/Jobs/utils/utils";
+import { roleUserList, useOwnerLeadUsers } from "../../pages/Jobs/useOwnerLeadUsers";
 import { LEADS_SOURCES } from "../../constants/constants";
 
 const jobStatuses = [
@@ -157,6 +158,12 @@ export default function NewJobModal({ setIsOpen, allClientJobData }) {
 
   const [jobs, setJobs] = useState([]);
   const [users, setUsers] = useState([]);
+
+  // The Owner and Lead dropdowns offer the users an admin defined for each
+  // (every job user while a list is not set).
+  const { ownerUsers, leadUsers } = useOwnerLeadUsers();
+  const ownerList = roleUserList(ownerUsers, users);
+  const leadList = roleUserList(leadUsers, users);
 
   //const sources = ["FIV", "UPW", "PPH", "Website", "Direct", "Partner"];
 
@@ -779,7 +786,7 @@ const isPaidFeeInvalid = (value) => {
                 )}
               >
                 <option value="">Owner</option>
-                {users.map((lead) => (
+                {ownerList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -808,7 +815,7 @@ const isPaidFeeInvalid = (value) => {
                 )}
               >
                 <option value="">Lead</option>
-                {users.map((lead) => (
+                {leadList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -995,7 +1002,7 @@ const isPaidFeeInvalid = (value) => {
                 required={isJobSelected(jobs, clientPayRollFormData.jobName)}
               >
                 <option value="">Owner</option>
-                {users.map((lead) => (
+                {ownerList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -1021,7 +1028,7 @@ const isPaidFeeInvalid = (value) => {
                 required={isJobSelected(jobs, clientPayRollFormData.jobName)}
               >
                 <option value="">Lead</option>
-                {users.map((lead) => (
+                {leadList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -1211,7 +1218,7 @@ const isPaidFeeInvalid = (value) => {
                 required={isJobSelected(jobs, clientVatReturnFormData.jobName)}
               >
                 <option value="">Owner</option>
-                {users.map((lead) => (
+                {ownerList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -1237,7 +1244,7 @@ const isPaidFeeInvalid = (value) => {
                 required={isJobSelected(jobs, clientVatReturnFormData.jobName)}
               >
                 <option value="">Lead</option>
-                {users.map((lead) => (
+                {leadList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -1429,7 +1436,7 @@ const isPaidFeeInvalid = (value) => {
                 )}
               >
                 <option value="">Owner</option>
-                {users.map((lead) => (
+                {ownerList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -1458,7 +1465,7 @@ const isPaidFeeInvalid = (value) => {
                 )}
               >
                 <option value="">Lead</option>
-                {users.map((lead) => (
+                {leadList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -1644,7 +1651,7 @@ const isPaidFeeInvalid = (value) => {
                 required={isJobSelected(jobs, clientAccountsFormData.jobName)}
               >
                 <option value="">Owner</option>
-                {users.map((lead) => (
+                {ownerList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -1670,7 +1677,7 @@ const isPaidFeeInvalid = (value) => {
                 required={isJobSelected(jobs, clientAccountsFormData.jobName)}
               >
                 <option value="">Lead</option>
-                {users.map((lead) => (
+                {leadList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -1859,7 +1866,7 @@ const isPaidFeeInvalid = (value) => {
                 required={isJobSelected(jobs, clientCompanySecFormData.jobName)}
               >
                 <option value="">Owner</option>
-                {users.map((lead) => (
+                {ownerList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -1885,7 +1892,7 @@ const isPaidFeeInvalid = (value) => {
                 required={isJobSelected(jobs, clientCompanySecFormData.jobName)}
               >
                 <option value="">Lead</option>
-                {users.map((lead) => (
+                {leadList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -2071,7 +2078,7 @@ const isPaidFeeInvalid = (value) => {
                 required={isJobSelected(jobs, clientAddressFormData.jobName)}
               >
                 <option value="">Owner</option>
-                {users.map((lead) => (
+                {ownerList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -2097,7 +2104,7 @@ const isPaidFeeInvalid = (value) => {
                 required={isJobSelected(jobs, clientAddressFormData.jobName)}
               >
                 <option value="">Lead</option>
-                {users.map((lead) => (
+                {leadList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>

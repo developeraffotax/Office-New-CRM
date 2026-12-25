@@ -5,6 +5,7 @@ import { BiLoaderCircle } from "react-icons/bi";
 import axios from "axios";
 import StatusPills from "../../utlis/StatusPills";
 import { trimPayload } from "../../pages/Jobs/utils/utils";
+import { roleUserList, useOwnerLeadUsers } from "../../pages/Jobs/useOwnerLeadUsers";
 import { LEADS_SOURCES } from "../../constants/constants";
 import JobDriveLinkButton from "./JobDriveLinkButton";
 
@@ -20,6 +21,13 @@ const jobStatuses = [
   "Missing Info",
   "Inactive",
 ];
+
+// A job's current owner / lead who is not on the admin's list (it was set
+// before the list existed) still has to show in its dropdown.
+const currentValueOption = (value, list) =>
+  value && value !== "empty" && !list.some((user) => user?.name === value) ? (
+    <option value={value}>{value}</option>
+  ) : null;
 
 export default function EditJobModal({ setIsOpen, allClientJobData, jobId }) {
   const [loading, setLoading] = useState(false);
@@ -155,6 +163,12 @@ export default function EditJobModal({ setIsOpen, allClientJobData, jobId }) {
 
   const [jobs, setJobs] = useState([]);
   const [users, setUsers] = useState([]);
+
+  // The Owner and Lead dropdowns offer the users an admin defined for each
+  // (every job user while a list is not set).
+  const { ownerUsers, leadUsers } = useOwnerLeadUsers();
+  const ownerList = roleUserList(ownerUsers, users);
+  const leadList = roleUserList(leadUsers, users);
 
   const [clientStatus, setClientStatus] = useState("");
 
@@ -1107,7 +1121,8 @@ const isPaidFeeInvalid = (value) => {
                 className={`${style.input} w-full `}
               >
                 <option value="">Owner</option>
-                {users.map((lead) => (
+                {currentValueOption(clientBookKeepingFormData.lead, ownerList)}
+                {ownerList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -1127,7 +1142,8 @@ const isPaidFeeInvalid = (value) => {
                 className={`${style.input} w-full `}
               >
                 <option value="">Lead</option>
-                {users.map((lead) => (
+                {currentValueOption(clientBookKeepingFormData.leadUser, leadList)}
+                {leadList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -1308,7 +1324,8 @@ const isPaidFeeInvalid = (value) => {
                 className={`${style.input} w-full `}
               >
                 <option value="">Owner</option>
-                {users.map((lead) => (
+                {currentValueOption(clientPayRollFormData.lead, ownerList)}
+                {ownerList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -1328,7 +1345,8 @@ const isPaidFeeInvalid = (value) => {
                 className={`${style.input} w-full `}
               >
                 <option value="">Lead</option>
-                {users.map((lead) => (
+                {currentValueOption(clientPayRollFormData.leadUser, leadList)}
+                {leadList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -1509,7 +1527,8 @@ const isPaidFeeInvalid = (value) => {
                 className={`${style.input} w-full `}
               >
                 <option value="">Owner</option>
-                {users.map((lead) => (
+                {currentValueOption(clientVatReturnFormData.lead, ownerList)}
+                {ownerList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -1529,7 +1548,8 @@ const isPaidFeeInvalid = (value) => {
                 className={`${style.input} w-full `}
               >
                 <option value="">Lead</option>
-                {users.map((lead) => (
+                {currentValueOption(clientVatReturnFormData.leadUser, leadList)}
+                {leadList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -1709,7 +1729,8 @@ const isPaidFeeInvalid = (value) => {
                 className={`${style.input} w-full `}
               >
                 <option value="">Owner</option>
-                {users.map((lead) => (
+                {currentValueOption(clientPersonalTaxFormData.lead, ownerList)}
+                {ownerList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -1729,7 +1750,8 @@ const isPaidFeeInvalid = (value) => {
                 className={`${style.input} w-full `}
               >
                 <option value="">Lead</option>
-                {users.map((lead) => (
+                {currentValueOption(clientPersonalTaxFormData.leadUser, leadList)}
+                {leadList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -1909,7 +1931,8 @@ const isPaidFeeInvalid = (value) => {
                 className={`${style.input} w-full `}
               >
                 <option value="">Owner</option>
-                {users.map((lead) => (
+                {currentValueOption(clientAccountsFormData.lead, ownerList)}
+                {ownerList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -1929,7 +1952,8 @@ const isPaidFeeInvalid = (value) => {
                 className={`${style.input} w-full `}
               >
                 <option value="">Lead</option>
-                {users.map((lead) => (
+                {currentValueOption(clientAccountsFormData.leadUser, leadList)}
+                {leadList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -2109,7 +2133,8 @@ const isPaidFeeInvalid = (value) => {
                 className={`${style.input} w-full `}
               >
                 <option value="">Owner</option>
-                {users.map((lead) => (
+                {currentValueOption(clientCompanySecFormData.lead, ownerList)}
+                {ownerList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -2129,7 +2154,8 @@ const isPaidFeeInvalid = (value) => {
                 className={`${style.input} w-full `}
               >
                 <option value="">Lead</option>
-                {users.map((lead) => (
+                {currentValueOption(clientCompanySecFormData.leadUser, leadList)}
+                {leadList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -2309,7 +2335,8 @@ const isPaidFeeInvalid = (value) => {
                 className={`${style.input} w-full `}
               >
                 <option value="">Owner</option>
-                {users.map((lead) => (
+                {currentValueOption(clientAddressFormData.lead, ownerList)}
+                {ownerList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>
@@ -2329,7 +2356,8 @@ const isPaidFeeInvalid = (value) => {
                 className={`${style.input} w-full `}
               >
                 <option value="">Lead</option>
-                {users.map((lead) => (
+                {currentValueOption(clientAddressFormData.leadUser, leadList)}
+                {leadList.map((lead) => (
                   <option key={lead._id} value={lead?.name}>
                     {lead?.name}
                   </option>

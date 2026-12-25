@@ -52,3 +52,7 @@ export function useOwnerLeadUsers() {
 // Names for a dropdown: the admin's list, or every job user while no list is set.
 export const roleUserNames = (roleUsers, allUserNames) =>
   roleUsers?.length > 0 ? roleUsers.map((user) => user.name) : allUserNames || [];
+
+// Same for a dropdown that lists user objects ({ _id, name }).
+export const roleUserList = (roleUsers, allUsers) =>
+  roleUsers?.length > 0 ? roleUsers : allUsers || [];

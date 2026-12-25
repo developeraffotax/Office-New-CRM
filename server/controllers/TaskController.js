@@ -13,7 +13,8 @@ import { emitTaskHoursUpdate } from "../utils/customFns/emitTaskHoursUpdate.js";
 import {
   buildTasksQuery,
   planTaskReorder,
-  TASK_ORDER_EXPR,
+  getTaskOrderExpr,
+  getTaskOrderPath,
 } from "./taskController.utils.js";
 import mongoose from "mongoose";
 import { getUserIdByName, trackUserUsage, trackUserUsageByName } from "../services/user.service.js";
@@ -1937,11 +1938,24 @@ export const reordering = async (req, res) => {
 };
 
 // Reordering Tasks (drag and drop in the Tasks list)
+// The order belongs to the user who drags: nobody else's list changes.
 const MAX_REORDER_TASKS = 1000;
 
 export const reorderTasks = async (req, res) => {
   try {
     const { orderedIds } = req.body;
+
+    const userId = req.user?.user?._id?.toString();
+
+    // Where this user's own place is kept on a task
+    const orderPath = getTaskOrderPath(userId);
+
+    if (!orderPath) {
+      return res.status(401).json({
+        success: false,
+        message: "Could not identify the user!",
+      });
+    }
 
     if (
       !Array.isArray(orderedIds) ||
@@ -1966,15 +1980,14 @@ export const reorderTasks = async (req, res) => {
       });
     }
 
+    // Only this user's own places are read, not those of other users
     const tasks = await taskModel
       .find({ _id: { $in: ids } })
-      .select("_id order project")
+      .select({ _id: 1, project: 1, [orderPath]: 1 })
       .lean();
 
     // Same rule as getTasks: a non-admin only reaches tasks of their own projects
     if (!isAdmin(req)) {
-      const userId = req.user?.user?._id?.toString();
-
       const memberProjects = await projectModel
         .find({ "users_list._id": userId }, { _id: 1 })
         .lean();
@@ -1991,14 +2004,16 @@ export const reorderTasks = async (req, res) => {
       }
     }
 
-    const changes = planTaskReorder(ids, tasks);
+    const changes = planTaskReorder(ids, tasks, userId);
 
     if (changes.length > 0) {
       await taskModel.bulkWrite(
         changes.map(({ _id, order }) => ({
           updateOne: {
             filter: { _id },
-            update: { $set: { order } },
+            update: {
+              $set: { [orderPath]: new mongoose.Types.ObjectId(order) },
+            },
             // moving a task is not an edit: leave updatedAt alone
             timestamps: false,
           },
@@ -2535,8 +2550,9 @@ export const getTasks = async (req, res) => {
           recurring: 1,
           taskRef: 1,
           docLink: 1,
-          // manual position (drag and drop); creation time when never dragged
-          order: TASK_ORDER_EXPR,
+          // this user's own place in the list (drag and drop);
+          // creation order for a task they never dragged
+          order: getTaskOrderExpr(req.user?.user?._id),
         },
       },
 

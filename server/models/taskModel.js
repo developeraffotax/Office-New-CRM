@@ -135,9 +135,20 @@ const taskSchema = new mongoose.Schema(
 
     taskRef: { type: Number, unique: true },
 
-    // Manual position in the Tasks list, set by drag and drop. A task that was
-    // never dragged has no value and is placed by its creation time instead.
+    // Earlier, shared position in the Tasks list (one value for every user).
+    // No longer read or written: the list now uses `orderByUser`.
     order: { type: Number },
+
+    // Manual place in the Tasks list, set by drag and drop, kept per user:
+    // { <user id>: <task id> }. Each user arranges the list for themselves.
+    // The value names a place by a task id ("where that task was created");
+    // a task the user never dragged has no entry for them and sits at its own
+    // place, i.e. in creation order. Left out of normal queries (select: false).
+    orderByUser: {
+      type: Map,
+      of: mongoose.Schema.Types.ObjectId,
+      select: false,
+    },
 
 
     docLink: {

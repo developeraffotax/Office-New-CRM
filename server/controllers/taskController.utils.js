@@ -728,48 +728,85 @@ MANUAL TASK ORDER (drag and drop)
 ==========================================
 */
 
-// Sort key for the Tasks list. A task that was never dragged has no `order`,
-// so it is placed by its creation time in ms (read from its _id). Sorting by
-// this and then by _id keeps untouched tasks in the order `_id` gave them.
-export const TASK_ORDER_EXPR = {
-  $ifNull: ["$order", { $toLong: { $toDate: "$_id" } }],
+// Every user has their own order. A task's place in a user's list is named by
+// a task id: "this task sits where that task was created". By default it is
+// the task's own id, so a list the user never dragged is in creation order,
+// exactly as sorting by _id gives it. A drag hands the places of the visible
+// tasks back out in the new sequence and stores them on the tasks, in
+// `orderByUser`, under the id of the user who dragged.
+//
+// Returns the path of one user's value ("orderByUser.<user id>"), or null when
+// the id is not a usable one.
+export const getTaskOrderPath = (userId) => {
+  const id = userId == null ? "" : String(userId);
+  return /^[a-f\d]{24}$/i.test(id) ? `orderByUser.${id.toLowerCase()}` : null;
 };
 
-// The same value as TASK_ORDER_EXPR, for a task that is already in memory.
-export const getTaskOrderValue = (task) =>
-  typeof task.order === "number"
-    ? task.order
-    : new mongoose.Types.ObjectId(String(task._id)).getTimestamp().getTime();
+// Sort key of the Tasks list for one user: the place the user gave the task,
+// or the task's own id when they never dragged it. Sort by this, then by _id.
+export const getTaskOrderExpr = (userId) => {
+  const path = getTaskOrderPath(userId);
+
+  return path ? { $ifNull: [`$${path}`, "$_id"] } : "$_id";
+};
+
+// The same value as getTaskOrderExpr, for a task that is already in memory.
+// Given as a lowercase hex string: these compare the way ObjectIds sort.
+export const getTaskOrderValue = (task, userId) => {
+  const places = task.orderByUser;
+  const key = String(userId).toLowerCase();
+  const own = places instanceof Map ? places.get(key) : places?.[key];
+
+  return String(own ?? task._id).toLowerCase();
+};
 
 /**
- * Works out the new `order` values after a drag.
+ * Works out one user's new places after a drag.
  *
  * orderedIds: the tasks the user sees, in their new sequence.
- * tasks:      those same tasks as stored ({ _id, order }).
+ * tasks:      those same tasks as stored ({ _id, orderByUser }).
+ * userId:     the user who dragged; only their places are read and changed.
  *
- * The group keeps the positions it already holds and only hands them out in
- * the new sequence, so tasks on other pages or hidden by a filter do not move.
- * Returns only the tasks whose value changes: [{ _id, order }].
+ * The group keeps the places it already holds and only hands them out in the
+ * new sequence, so tasks on other pages or hidden by a filter do not move.
+ * Returns only the tasks whose place changes: [{ _id, order }].
  */
-export const planTaskReorder = (orderedIds, tasks) => {
-  const byId = new Map(tasks.map((task) => [String(task._id), task]));
+export const planTaskReorder = (orderedIds, tasks, userId) => {
+  const byId = new Map(
+    tasks.map((task) => [String(task._id).toLowerCase(), task]),
+  );
 
   // Ids that no longer exist (deleted meanwhile) are skipped
-  const ids = orderedIds.map(String).filter((id) => byId.has(id));
+  const ids = orderedIds
+    .map((id) => String(id).toLowerCase())
+    .filter((id) => byId.has(id));
 
-  const slots = ids
-    .map((id) => getTaskOrderValue(byId.get(id)))
-    .sort((a, b) => a - b);
+  const slots = [
+    ...new Set(ids.map((id) => getTaskOrderValue(byId.get(id), userId))),
+  ];
 
-  // Tasks created in the same second share a value: spread them out,
-  // otherwise the new sequence between them would not be kept.
-  for (let i = 1; i < slots.length; i++) {
-    if (slots[i] <= slots[i - 1]) slots[i] = slots[i - 1] + 1;
+  // Two tasks can only hold the same place when two drags were saved at the
+  // same moment. Make up for it with the own place of a task of the group
+  // that is free, otherwise those two could never be told apart again.
+  if (slots.length < ids.length) {
+    const taken = new Set(slots);
+
+    for (const id of ids) {
+      if (slots.length === ids.length) break;
+      if (taken.has(id)) continue;
+
+      slots.push(id);
+      taken.add(id);
+    }
   }
+
+  slots.sort();
 
   return ids
     .map((id, index) => ({ _id: id, order: slots[index] }))
-    .filter(({ _id, order }) => getTaskOrderValue(byId.get(_id)) !== order);
+    .filter(
+      ({ _id, order }) => getTaskOrderValue(byId.get(_id), userId) !== order,
+    );
 };
 
 

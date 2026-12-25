@@ -77,8 +77,8 @@ function MobileTaskCard({
             <button
               type="button"
               ref={dragHandleRef}
-              aria-label="Drag to reorder"
-              title="Drag to reorder"
+              aria-label="Drag to reorder (only your own list)"
+              title="Drag to reorder (only your own list)"
               onClick={(e) => e.stopPropagation()} // don't trigger the card's onOpen
               className="-ml-1.5 flex h-9 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-slate-300 active:cursor-grabbing active:bg-slate-100 active:text-slate-500"
             >

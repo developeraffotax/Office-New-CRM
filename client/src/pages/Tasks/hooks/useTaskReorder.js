@@ -3,7 +3,9 @@ import axios from "axios";
 import toast from "react-hot-toast";
 
 // Drag-and-drop order of the Tasks list.
-// Used by the desktop table (moveTask) and the mobile cards (saveTaskOrder).
+// The server keeps the order per user, so a drag only changes the list of the
+// signed-in user. Used by the desktop table (moveTask) and the mobile cards
+// (saveTaskOrder).
 export const useTaskReorder = ({ tasksData, setTasksData, refetchTasks }) => {
   const tasksRef = useRef(tasksData);
   tasksRef.current = tasksData;

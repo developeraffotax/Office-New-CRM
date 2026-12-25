@@ -231,9 +231,10 @@ const AllTasksDesktop = ({ c }) => {
     enableTableHead: true,
 
     // Drag a row by its handle to move the task up or down; the order is saved
+    // for the signed-in user only, every user arranges their own list
     enableRowOrdering: true,
     muiRowDragHandleProps: ({ table }) => ({
-      title: "Drag to reorder",
+      title: "Drag to reorder (only your own list)",
       onDragEnd: () => {
         const { draggingRow, hoveredRow } = table.getState();
         if (!draggingRow || !hoveredRow) return;

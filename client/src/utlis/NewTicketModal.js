@@ -17,6 +17,7 @@ import {
 } from "../components/Tickets/HighlightedOption";
 import { hasPermission, hasSubrole, isAdmin } from "./checkPermission";
 import { useEscapeKey } from "./useEscapeKey";
+import { brandToCompany } from "./brandToCompany";
 
 export default function NewTicketModal({
   setShowSendModal,
@@ -148,6 +149,21 @@ export default function NewTicketModal({
   }));
 
   const selectedOption = options.find((option) => option.value === clientId);
+
+  // Brand of the chosen client, as set on their jobs
+  const clientBrand =
+    jobData.find((item) => item.id === clientId)?.partner || "";
+
+  // Choosing a client selects the company that matches their Brand
+  useEffect(() => {
+    const brandCompany = brandToCompany(clientBrand);
+    if (!brandCompany) return;
+
+    const subRole = brandCompany === "Outsource" ? "OutSource" : "Affotax";
+    if (auth?.user?.role?.name === "Admin" || access.includes(subRole)) {
+      setCompany(brandCompany);
+    }
+  }, [clientId, clientBrand, auth, access]);
 
   const handleChange = (selectedOption) => {
     if (selectedOption) {

@@ -16,7 +16,7 @@ export const partnerColumn = (ctx) => {
                           column.setFilterValue("");
                         }}
                       >
-                        Partner
+                        Brand
                       </span>
 
                       <select

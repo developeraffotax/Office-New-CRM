@@ -310,6 +310,7 @@ export const getTicketClients = async (req, res) => {
           email: { $first: "$email" },
           phone: { $first: "$phone" },
           id: { $first: "$_id" },
+          partners: { $push: "$partner" },
         },
       },
       {
@@ -320,6 +321,24 @@ export const getTicketClients = async (req, res) => {
           email: 1,
           phone: 1,
           id: 1,
+          // Brand (stored as "partner" on jobs): the first non-empty value among the company's jobs
+          partner: {
+            $ifNull: [
+              {
+                $arrayElemAt: [
+                  {
+                    $filter: {
+                      input: "$partners",
+                      as: "p",
+                      cond: { $gt: ["$$p", ""] },
+                    },
+                  },
+                  0,
+                ],
+              },
+              "",
+            ],
+          },
         },
       },
     ]);

@@ -15,6 +15,7 @@ import {
 import { useEscapeKey } from "../../utlis/useEscapeKey";
 import { hasSubrole, isAdmin } from "../../utlis/checkPermission";
 import CustomSelect from "../../utlis/CustomSelect";
+import { brandToCompany } from "../../utlis/brandToCompany";
 
 export default function SendEmailModal({
   onClose,
@@ -142,7 +143,21 @@ export default function SendEmailModal({
     [jobData],
   );
 
- 
+  // Brand of the chosen client, as set on their jobs
+  const clientBrand = useMemo(
+    () => jobData.find((job) => job.id === clientId)?.partner || "",
+    [jobData, clientId],
+  );
+
+  // Choosing a client selects the company that matches their Brand
+  useEffect(() => {
+    const brandCompany = brandToCompany(clientBrand);
+    const canUse =
+      (brandCompany === "Affotax" && hasPermission.affotax) ||
+      (brandCompany === "Outsource" && hasPermission.outsource);
+
+    if (canUse) setCompany(brandCompany);
+  }, [clientId, clientBrand, hasPermission]);
 
   const handleChange = (selectedOption) => {
     setClientId(selectedOption?.value || "");

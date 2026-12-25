@@ -61,6 +61,7 @@ export default function AllTasksMobile({ c }) {
         }}
         onStatusChange={c.handleMobileStatusChange}
         onDateChange={c.handleMobileDateChange}
+        onReorder={c.saveTaskOrder}
         onComplete={c.handleCompleteStatus}
         onDelete={c.handleDeleteTaskConfirmation}
         adminActions={{

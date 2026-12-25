@@ -135,6 +135,10 @@ const taskSchema = new mongoose.Schema(
 
     taskRef: { type: Number, unique: true },
 
+    // Manual position in the Tasks list, set by drag and drop. A task that was
+    // never dragged has no value and is placed by its creation time instead.
+    order: { type: Number },
+
 
     docLink: {
   type: String,

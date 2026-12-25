@@ -7,6 +7,7 @@ import {
   FiCheckSquare,
   FiCalendar,
 } from "react-icons/fi";
+import { MdDragIndicator } from "react-icons/md";
 
 const STATUS_STYLES = {
   "To do": "bg-slate-100 text-slate-700",
@@ -50,7 +51,9 @@ function MobileTaskCard({
   onMore,
   onStatus,
   onComment,
-  onDate, 
+  onDate,
+  dragHandleRef, // optional: ref for the drag grip (reordering)
+  isDragging, // optional: the card is being dragged right now
 }) {
   const due = !isCompleted ? getDue(task.deadline) : null;
   const statusKey = isCompleted ? "completed" : task.status;
@@ -60,13 +63,32 @@ function MobileTaskCard({
   return (
     <article
       onClick={() => onOpen(task)}
-      className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition-colors active:bg-slate-50"
+      className={`rounded-xl border bg-white p-3 transition-colors active:bg-slate-50 ${
+        isDragging
+          ? "border-orange-300 shadow-lg ring-2 ring-orange-200"
+          : "border-slate-200 shadow-sm"
+      }`}
     >
       {/* top: project + date + indicators */}
       <div className="flex items-center justify-between gap-2">
-        <span className="max-w-[55%] truncate rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-medium text-orange-700">
-          {task.project?.projectName || "No department"}
-        </span>
+        <div className="flex min-w-0 max-w-[60%] items-center gap-1">
+          {/* grip: press and drag to move the task up or down */}
+          {dragHandleRef && (
+            <button
+              type="button"
+              ref={dragHandleRef}
+              aria-label="Drag to reorder"
+              title="Drag to reorder"
+              onClick={(e) => e.stopPropagation()} // don't trigger the card's onOpen
+              className="-ml-1.5 flex h-9 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-slate-300 active:cursor-grabbing active:bg-slate-100 active:text-slate-500"
+            >
+              <MdDragIndicator className="h-5 w-5" />
+            </button>
+          )}
+          <span className="min-w-0 truncate rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-medium text-orange-700">
+            {task.project?.projectName || "No department"}
+          </span>
+        </div>
 
         <div className="flex items-center gap-1.5">
           {/* Task Date */}

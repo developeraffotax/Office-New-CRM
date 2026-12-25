@@ -10,7 +10,11 @@ import { scheduleNotification } from "../utils/customFns/scheduleNotification.js
 import { emitTaskUpdate } from "../utils/customFns/emitTaskUpdate.js";
 import { io } from "../index.js";
 import { emitTaskHoursUpdate } from "../utils/customFns/emitTaskHoursUpdate.js";
-import { buildTasksQuery } from "./taskController.utils.js";
+import {
+  buildTasksQuery,
+  planTaskReorder,
+  TASK_ORDER_EXPR,
+} from "./taskController.utils.js";
 import mongoose from "mongoose";
 import { getUserIdByName, trackUserUsage, trackUserUsageByName } from "../services/user.service.js";
 import { isAdmin } from "../utils/checkPermission.js";
@@ -1932,6 +1936,91 @@ export const reordering = async (req, res) => {
   }
 };
 
+// Reordering Tasks (drag and drop in the Tasks list)
+const MAX_REORDER_TASKS = 1000;
+
+export const reorderTasks = async (req, res) => {
+  try {
+    const { orderedIds } = req.body;
+
+    if (
+      !Array.isArray(orderedIds) ||
+      orderedIds.length < 2 ||
+      orderedIds.length > MAX_REORDER_TASKS
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "orderedIds must be a list of task ids!",
+      });
+    }
+
+    const ids = [...new Set(orderedIds.map(String))];
+
+    if (
+      ids.length !== orderedIds.length ||
+      ids.some((id) => !mongoose.Types.ObjectId.isValid(id))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "orderedIds contains an invalid or repeated task id!",
+      });
+    }
+
+    const tasks = await taskModel
+      .find({ _id: { $in: ids } })
+      .select("_id order project")
+      .lean();
+
+    // Same rule as getTasks: a non-admin only reaches tasks of their own projects
+    if (!isAdmin(req)) {
+      const userId = req.user?.user?._id?.toString();
+
+      const memberProjects = await projectModel
+        .find({ "users_list._id": userId }, { _id: 1 })
+        .lean();
+
+      const allowedProjectIds = new Set(
+        memberProjects.map((p) => p._id.toString()),
+      );
+
+      if (tasks.some((t) => !allowedProjectIds.has(String(t.project)))) {
+        return res.status(403).json({
+          success: false,
+          message: "You cannot reorder tasks of a project you are not part of!",
+        });
+      }
+    }
+
+    const changes = planTaskReorder(ids, tasks);
+
+    if (changes.length > 0) {
+      await taskModel.bulkWrite(
+        changes.map(({ _id, order }) => ({
+          updateOne: {
+            filter: { _id },
+            update: { $set: { order } },
+            // moving a task is not an edit: leave updatedAt alone
+            timestamps: false,
+          },
+        })),
+      );
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Tasks reordered successfully!",
+      updated: changes.length,
+    });
+  } catch (error) {
+    console.error("Error while reordering tasks:", error);
+    res.status(500).json({
+      success: false,
+      message: "Error while reordering tasks!",
+      error: error.message,
+    });
+  }
+};
+
 // Function to parse Excel/CSV data
 const parseData = (buffer) => {
   const workbook = XLSX.read(buffer, { type: "buffer" });
@@ -2445,7 +2534,9 @@ export const getTasks = async (req, res) => {
           labal: 1,
           recurring: 1,
           taskRef: 1,
-          docLink: 1
+          docLink: 1,
+          // manual position (drag and drop); creation time when never dragged
+          order: TASK_ORDER_EXPR,
         },
       },
 
@@ -2463,7 +2554,7 @@ export const getTasks = async (req, res) => {
           ],
 
           data: [
-            { $sort: { _id: 1 } },
+            { $sort: { order: 1, _id: 1 } },
             { $skip: skip },
             { $limit: limit }
           ],

@@ -19,6 +19,7 @@ import {
   getTaskStats,
   importData,
   reordering,
+  reorderTasks,
   singleTaskComments,
   updateAlocateTask,
   updateJobHolderLS,
@@ -105,6 +106,9 @@ router.get("/dashboard/tasks", requiredSignIn, getDashboardTasks);
 
 // Reordering Subtask
 router.put("/reorder/subtasks/:id", requiredSignIn, reordering);
+
+// Reordering Tasks (drag and drop in the Tasks list)
+router.put("/reorder", requiredSignIn, reorderTasks);
 
 // Call Recurring Function
 router.get("/call/recurring", requiredSignIn, autoCreateRecurringTasks);

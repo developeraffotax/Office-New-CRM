@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { DragDropProvider, KeyboardSensor, PointerSensor } from "@dnd-kit/react";
+import { useSortable, isSortable } from "@dnd-kit/react/sortable";
+import { move } from "@dnd-kit/helpers";
 import {
   FiSearch, FiSliders, FiRefreshCw, FiPlus, FiMoreVertical, FiX, FiCheck,
   FiExternalLink, FiCheckCircle, FiTrash2, FiUpload, FiDownload, FiTag,
@@ -76,6 +79,29 @@ const SheetRow = ({ icon: Icon, label, onClick, danger, as: As = "button", htmlF
   </As>
 );
 
+// The grip on a card is only there for dragging, so a drag starts the moment
+// it is pressed, with a finger as well as a mouse (no press-and-hold).
+const DRAG_SENSORS = [
+  PointerSensor.configure({ activationConstraints: () => undefined }),
+  KeyboardSensor,
+];
+
+// A task card that can be dragged by its grip to a new position
+function SortableTaskCard({ task, index, ...cardProps }) {
+  const { ref, handleRef, isDragging } = useSortable({ id: task._id, index });
+
+  return (
+    <div ref={ref} className={isDragging ? "relative z-20" : ""}>
+      <MobileTaskCard
+        task={task}
+        dragHandleRef={handleRef}
+        isDragging={isDragging}
+        {...cardProps}
+      />
+    </div>
+  );
+}
+
 export default function MobileTasksView({
   canManage,        // admin: show "more" menu
   canDelete,        // who can delete (match your actionsColumn rules)
@@ -111,7 +137,8 @@ export default function MobileTasksView({
   onComplete,
   onDelete,
   adminActions, // { onImport, onExport, onAddLabel, onAddDepartment, importing }
-  onDateChange
+  onDateChange,
+  onReorder, // (tasks in their new sequence) => void
 }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -157,6 +184,26 @@ const saveDate = async () => {
 
   const toggle = (col, current, value) =>
     setColumnFromOutsideTable(col, current === value ? undefined : value);
+
+  // drag and drop: remember the list as it was when the drag started,
+  // then hand the new sequence to the parent to show and save
+  const dragSnapshotRef = useRef(null);
+
+  const handleDragStart = () => {
+    dragSnapshotRef.current = tasksData;
+  };
+
+  const handleDragEnd = (event) => {
+    const snapshot = dragSnapshotRef.current;
+    dragSnapshotRef.current = null;
+
+    if (!snapshot || event.canceled) return;
+
+    const { source } = event.operation;
+    if (!isSortable(source) || source.initialIndex === source.index) return;
+
+    onReorder?.(move(snapshot, event));
+  };
 
   const loadMore = () =>
     setPagination((p) => ({ ...p, pageSize: p.pageSize + 20 }));
@@ -302,21 +349,28 @@ const saveDate = async () => {
           </div>
         ) : tasksData?.length ? (
           <>
-            <div className="grid gap-3 md:grid-cols-2">
-              {tasksData.map((task) => (
-                <MobileTaskCard
-                  key={task._id}
-                  task={task}
-                  isCompleted={isCompleted}
-                  isTimerRunning={runningTaskId === task._id}
-                  onOpen={onOpenTask}
-                  onMore={setActionTask}
-                  onStatus={setStatusTask}
-                  onComment={onComment}
-                  onDate={openDate}
-                />
-              ))}
-            </div>
+            <DragDropProvider
+              sensors={DRAG_SENSORS}
+              onDragStart={handleDragStart}
+              onDragEnd={handleDragEnd}
+            >
+              <div className="grid gap-3 md:grid-cols-2">
+                {tasksData.map((task, index) => (
+                  <SortableTaskCard
+                    key={task._id}
+                    index={index}
+                    task={task}
+                    isCompleted={isCompleted}
+                    isTimerRunning={runningTaskId === task._id}
+                    onOpen={onOpenTask}
+                    onMore={setActionTask}
+                    onStatus={setStatusTask}
+                    onComment={onComment}
+                    onDate={openDate}
+                  />
+                ))}
+              </div>
+            </DragDropProvider>
 
             {hasMore && (
               <button

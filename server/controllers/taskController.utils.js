@@ -722,6 +722,57 @@ if (search) {
 };
 
 
+/*
+==========================================
+MANUAL TASK ORDER (drag and drop)
+==========================================
+*/
+
+// Sort key for the Tasks list. A task that was never dragged has no `order`,
+// so it is placed by its creation time in ms (read from its _id). Sorting by
+// this and then by _id keeps untouched tasks in the order `_id` gave them.
+export const TASK_ORDER_EXPR = {
+  $ifNull: ["$order", { $toLong: { $toDate: "$_id" } }],
+};
+
+// The same value as TASK_ORDER_EXPR, for a task that is already in memory.
+export const getTaskOrderValue = (task) =>
+  typeof task.order === "number"
+    ? task.order
+    : new mongoose.Types.ObjectId(String(task._id)).getTimestamp().getTime();
+
+/**
+ * Works out the new `order` values after a drag.
+ *
+ * orderedIds: the tasks the user sees, in their new sequence.
+ * tasks:      those same tasks as stored ({ _id, order }).
+ *
+ * The group keeps the positions it already holds and only hands them out in
+ * the new sequence, so tasks on other pages or hidden by a filter do not move.
+ * Returns only the tasks whose value changes: [{ _id, order }].
+ */
+export const planTaskReorder = (orderedIds, tasks) => {
+  const byId = new Map(tasks.map((task) => [String(task._id), task]));
+
+  // Ids that no longer exist (deleted meanwhile) are skipped
+  const ids = orderedIds.map(String).filter((id) => byId.has(id));
+
+  const slots = ids
+    .map((id) => getTaskOrderValue(byId.get(id)))
+    .sort((a, b) => a - b);
+
+  // Tasks created in the same second share a value: spread them out,
+  // otherwise the new sequence between them would not be kept.
+  for (let i = 1; i < slots.length; i++) {
+    if (slots[i] <= slots[i - 1]) slots[i] = slots[i - 1] + 1;
+  }
+
+  return ids
+    .map((id, index) => ({ _id: id, order: slots[index] }))
+    .filter(({ _id, order }) => getTaskOrderValue(byId.get(_id)) !== order);
+};
+
+
 
 
 

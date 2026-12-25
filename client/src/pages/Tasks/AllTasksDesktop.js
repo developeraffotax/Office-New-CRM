@@ -53,7 +53,7 @@ const AllTasksDesktop = ({ c }) => {
     savedFilters, savedFiltersHook, activeFilter, setActiveFilter, applySavedFilter,
     setColumnFromOutsideTable, createComplaint,
     copyTask, updateTaskProject, updateTaskJLS, updateAllocatedTime,
-    updateAlocateTask, addlabelTask,
+    updateAlocateTask, addlabelTask, moveTask,
     handleCompleteStatus, handleDeleteTaskConfirmation,
     // timer
     anyTimerRunning, timerId, jid, currentPath, timerRef,
@@ -229,6 +229,17 @@ const AllTasksDesktop = ({ c }) => {
     enableBottomToolbar: true,
     enableRowSelection: true,
     enableTableHead: true,
+
+    // Drag a row by its handle to move the task up or down; the order is saved
+    enableRowOrdering: true,
+    muiRowDragHandleProps: ({ table }) => ({
+      title: "Drag to reorder",
+      onDragEnd: () => {
+        const { draggingRow, hoveredRow } = table.getState();
+        if (!draggingRow || !hoveredRow) return;
+        moveTask(draggingRow.id, hoveredRow.id);
+      },
+    }),
 
     onRowSelectionChange: setRowSelection,
     onColumnVisibilityChange: setColumnVisibility,

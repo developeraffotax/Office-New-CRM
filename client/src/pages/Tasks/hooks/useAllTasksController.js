@@ -18,6 +18,7 @@ import { useTaskFilters } from "./useTaskFilters";
 import { useTasksData } from "./useTasksData";
 import { useTaskStats } from "./useTaskStats";
 import { useTaskActions } from "./useTaskActions";
+import { useTaskReorder } from "./useTaskReorder";
 import { format, isValid } from "date-fns";
 
 const toDay = (d) => {
@@ -148,6 +149,13 @@ export function useAllTasksController() {
     handleStatusComplete,
     updateAllocatedTime,
   } = useTaskActions({ refetchStats, refetchTasks });
+
+  // drag and drop order of the list
+  const { saveTaskOrder, moveTask } = useTaskReorder({
+    tasksData,
+    setTasksData,
+    refetchTasks,
+  });
 
   const savedFiltersHook = useSavedFilters("tasks");
   const { savedFilters } = savedFiltersHook;
@@ -528,6 +536,7 @@ export function useAllTasksController() {
     // actions
     deleteTask, updateTaskJLS, updateTaskProject, copyTask,
     updateAlocateTask, addlabelTask, updateAllocatedTime,
+    saveTaskOrder, moveTask,
 
     // fetchers
     getAllProjects, getAllDepartments, getlabel,

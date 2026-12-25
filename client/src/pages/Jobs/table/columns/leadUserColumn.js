@@ -1,15 +1,25 @@
 import { isAdmin } from "../../../../utlis/checkPermission";
 
-export const leadUserColumn = ({ users, handleUpdateLeadUser, auth }) => {
+export const leadUserColumn = ({ users, leadOptions, handleUpdateLeadUser, auth }) => {
   const is_admin = isAdmin(auth?.user);
+
+  // Names the admin allowed as Lead. Every job user while no list is set.
+  const options = leadOptions || users || [];
+
+  // A value that is not on the list (set before the list existed) still has to show
+  const isExtra = (value) =>
+    Boolean(value) && value !== "empty" && !options.includes(value);
+
   return {
     id: "Lead",
 
 
     accessorFn: (row) => row.job?.leadUser || "",
 
-            header: "Lead", 
+            header: "Lead",
     Header: ({ column }) => {
+      const filterValue = column.getFilterValue() || "";
+
       return (
         <div className=" flex flex-col gap-[2px]">
           <span
@@ -23,12 +33,15 @@ export const leadUserColumn = ({ users, handleUpdateLeadUser, auth }) => {
             Lead
           </span>
           <select
-            value={column.getFilterValue() || ""}
+            value={filterValue}
             onChange={(e) => column.setFilterValue(e.target.value)}
             className="font-normal h-[1.8rem] w-full cursor-pointer bg-gray-50 rounded-md border border-gray-200 outline-none"
           >
             <option value="">Select</option>
-            {users?.map((username, i) => (
+            {isExtra(filterValue) && (
+              <option value={filterValue}>{filterValue}</option>
+            )}
+            {options.map((username, i) => (
               <option key={i} value={username}>
                 {username}
               </option>
@@ -52,7 +65,10 @@ export const leadUserColumn = ({ users, handleUpdateLeadUser, auth }) => {
               className="w-full h-[2rem] rounded-md border-none bg-transparent outline-none"
             >
               <option value="empty"></option>
-              {users.map((username, i) => (
+              {isExtra(leadValue) && (
+                <option value={leadValue}>{leadValue}</option>
+              )}
+              {options.map((username, i) => (
                 <option value={username} key={i}>
                   {username}
                 </option>
@@ -66,7 +82,7 @@ export const leadUserColumn = ({ users, handleUpdateLeadUser, auth }) => {
     },
 
     // filterFn: "equals",
-    filterSelectOptions: users.map((username) => username),
+    filterSelectOptions: options.map((username) => username),
     filterVariant: "select",
     size: 100,
     minSize: 70,

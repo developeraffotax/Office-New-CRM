@@ -3,6 +3,7 @@ import {
   FiChevronDown,
   FiMoreVertical,
   FiPlus,
+  FiUsers,
 } from "react-icons/fi";
 import { TbListDetails, TbLoader } from "react-icons/tb";
 import {
@@ -25,6 +26,7 @@ export default function JobHeaderActions({
   setShowSubtaskList,
   setShowDataLable,
   setShowlabel,
+  setShowOwnerLeadUsers, // Opens the Owner & Lead users popup
   setIsOpen, // This opens "Add Client" based on your snippet
 }) {
   const [open, setOpen] = useState(false);
@@ -134,6 +136,11 @@ export default function JobHeaderActions({
                       label: "Add Label",
                       icon: <LuTag />,
                       action: () => setShowlabel(true),
+                    },
+                    {
+                      label: "Owner & Lead Users",
+                      icon: <FiUsers />,
+                      action: () => setShowOwnerLeadUsers(true),
                     },
                   ].map((item, idx) => (
                     <button

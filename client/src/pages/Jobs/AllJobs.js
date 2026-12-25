@@ -67,6 +67,8 @@ import { COLUMN_LABELS, columnData, departments, statusInit } from "./constants"
 import { buildFilters } from "./utils/utils";
 
 import JobHeaderActions from "./JobHeaderActions";
+import OwnerLeadUsersModal from "./OwnerLeadUsersModal";
+import { roleUserNames, useOwnerLeadUsers } from "./useOwnerLeadUsers";
 import { useSavedFilters } from "../../components/SavedFilters/useSavedFilters";
 import SavedFiltersPanel from "../../components/SavedFilters/SavedFiltersPanel";
 import { CiFilter } from "react-icons/ci";
@@ -168,6 +170,7 @@ const [detailTab, setDetailTab] = useState("subtasks");
   const [labelData, setLabelData] = useState([]);
   const [showDataLable, setShowDataLable] = useState(false);
   const [showSubtaskList, setShowSubtaskList] = useState(false);
+  const [showOwnerLeadUsers, setShowOwnerLeadUsers] = useState(false);
   const [dataLable, setDataLabel] = useState([]);
   const [totalFee, setTotalFee] = useState(0);
   const [totalClientPaidFee, setTotalClientPaidFee] = useState(0);
@@ -559,7 +562,13 @@ useEffect(() => {
    * - Custom Filters
    */
 
+  const jobsRequestId = useRef(0);
+
   const allClientJobData = useCallback(async () => {
+    // Filters can change while a request is still out (the Owner / Lead
+    // filter is added right after the page opens): only the newest answer counts.
+    const requestId = ++jobsRequestId.current;
+
     setLoading(true);
 
     try {
@@ -623,6 +632,8 @@ useEffect(() => {
 
       const { data } = await axios.get(URL, { params });
 
+      if (requestId !== jobsRequestId.current) return;
+
       // ======================================================
       // HANDLE RESPONSE
       // ======================================================
@@ -639,9 +650,11 @@ useEffect(() => {
     } catch (error) {
       console.log(error);
 
+      if (requestId !== jobsRequestId.current) return;
+
       toast.error(error?.response?.data?.message || "Error loading jobs");
     } finally {
-      setLoading(false);
+      if (requestId === jobsRequestId.current) setLoading(false);
     }
   }, [
     // Pagination (SAFE way)
@@ -947,6 +960,63 @@ useEffect(() => {
 
     // eslint-disable-next-line
   }, []);
+
+  // ---------- Owner / Lead users (the lists an admin defines) -----------
+  const {
+    ownerUsers,
+    leadUsers,
+    loaded: ownerLeadUsersLoaded,
+    saveOwnerLeadUsers,
+  } = useOwnerLeadUsers();
+
+  // Names offered in the Owner and Lead dropdowns
+  const ownerOptions = useMemo(
+    () => roleUserNames(ownerUsers, users),
+    [ownerUsers, users],
+  );
+  const leadOptions = useMemo(
+    () => roleUserNames(leadUsers, users),
+    [leadUsers, users],
+  );
+
+  // When the page opens: a user who is on the Owner and/or Lead list sees
+  // their own jobs, filtered on the column(s) their name is listed for.
+  const ownerLeadFilterApplied = useRef(false);
+
+  useEffect(() => {
+    if (!ownerLeadUsersLoaded || ownerLeadFilterApplied.current) return;
+    ownerLeadFilterApplied.current = true;
+
+    // Opened on one job from a comment link: leave that filter alone
+    if (comment_taskId) return;
+
+    const myId = String(auth?.user?.id || auth?.user?._id || "");
+    const myName = auth?.user?.name;
+    const isMe = (user) => String(user._id) === myId || user.name === myName;
+
+    const asOwner = ownerUsers.find(isMe);
+    const asLead = leadUsers.find(isMe);
+    if (!asOwner && !asLead) return;
+
+    setColumnFilters((prev) => {
+      // The default "assigned to me" filter would hide the jobs this user
+      // owns or leads while someone else is doing them, so it makes way.
+      const next = prev.filter(
+        (f) =>
+          f.id !== "Owner" &&
+          f.id !== "Lead" &&
+          !(f.id === "Assign" && f.value === myName),
+      );
+
+      if (asOwner) next.push({ id: "Owner", value: asOwner.name });
+      if (asLead) next.push({ id: "Lead", value: asLead.name });
+
+      return next;
+    });
+    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+
+    // eslint-disable-next-line
+  }, [ownerLeadUsersLoaded]);
 
   // ------------Update Status Confirmtion------------>
   const handleUpdateTicketStatusConfirmation = (rowId, newStatus) => {
@@ -1585,9 +1655,11 @@ const handleExportData = async () => {
       auth,
       users,
       usersData,
+      ownerOptions,
+      leadOptions,
       access,
     };
-  }, [auth, users, usersData, access]);
+  }, [auth, users, usersData, ownerOptions, leadOptions, access]);
 
   // ----------------------------
   // 💬 Comment Context
@@ -2388,6 +2460,7 @@ const renderColumnControls = () => (
               setShowSubtaskList={setShowSubtaskList}
               setShowDataLable={setShowDataLable}
               setShowlabel={setShowlabel}
+              setShowOwnerLeadUsers={setShowOwnerLeadUsers}
               setIsOpen={setIsOpen} // Opens "Add Client"
             />
           </div>
@@ -2537,7 +2610,7 @@ const renderColumnControls = () => (
                   style={{ width: "7rem" }}
                 >
                   <option value="empty">Owner</option>
-                  {users.map((jobHold, i) => (
+                  {ownerOptions.map((jobHold, i) => (
                     <option value={jobHold} key={i}>
                       {jobHold}
                     </option>
@@ -2552,7 +2625,7 @@ const renderColumnControls = () => (
                   style={{ width: "7rem" }}
                 >
                   <option value="empty">Lead</option>
-                  {users.map((jobHold, i) => (
+                  {leadOptions.map((jobHold, i) => (
                     <option value={jobHold} key={i}>
                       {jobHold}
                     </option>
@@ -3076,6 +3149,19 @@ const renderColumnControls = () => (
           <SubtaskListManager
             onApplyList={(subtasks) => {}}
             onClose={() => setShowSubtaskList(false)}
+          />
+        </div>
+      )}
+
+      {/* ---------------Owner & Lead Users (admin)------------- */}
+      {showOwnerLeadUsers && isAdmin(auth) && (
+        <div className="fixed top-0 left-0 z-[999] w-full h-full bg-gray-300/70 flex items-center justify-center">
+          <OwnerLeadUsersModal
+            users={usersData}
+            ownerUsers={ownerUsers}
+            leadUsers={leadUsers}
+            onSave={saveOwnerLeadUsers}
+            onClose={() => setShowOwnerLeadUsers(false)}
           />
         </div>
       )}

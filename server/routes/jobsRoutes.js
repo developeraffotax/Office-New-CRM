@@ -52,6 +52,10 @@ import {
   updateUsers,
   updateWorkPlan,
 } from "../controllers/jobController.js";
+import {
+  getJobRoleUsers,
+  updateJobRoleUsers,
+} from "../controllers/jobRoleUsersController.js";
 import { isAdmin, requiredSignIn } from "../middlewares/authMiddleware.js";
 import multer from "multer";
 // Configure multer for file upload
@@ -85,6 +89,10 @@ router.patch("/update/status/:id", requiredSignIn, updateStatus);
 // Update Lead
 router.patch("/update/lead/:id", requiredSignIn, updateLead);
 router.patch("/update/leadUser/:id", requiredSignIn, updateLeadUser);
+
+// Users that can be picked as job Owner / Lead (admin manages the lists)
+router.get("/owner-lead/users", requiredSignIn, getJobRoleUsers);
+router.put("/owner-lead/users", requiredSignIn, isAdmin, updateJobRoleUsers);
 
 // Update ActiveClient
 router.patch("/update/activeClient/:id", requiredSignIn, updateActiveClient);

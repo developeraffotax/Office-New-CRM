@@ -14,15 +14,11 @@ import { CiEdit } from "react-icons/ci";
 import AiProjectManager from "./AiProjects/AiProjectManager";
 import { IoBookmarkOutline } from "react-icons/io5";
 import { HiOutlineDocumentText, HiOutlineDocument } from "react-icons/hi2";
+import useVoiceDictation, { DICTATION } from "./voice/useVoiceDictation";
+import VoiceRecorderBar from "./voice/VoiceRecorderBar";
 
 const API_URL = `${process.env.REACT_APP_API_URL}/api/v1/ai/generate-email-replies`;
 const STORAGE_KEY = "ai_selected_project";
-
-// Voice input keeps listening through pauses. It finishes when the user clicks
-// Stop, or on its own after one of these limits.
-const VOICE_START_TIMEOUT_MS = 10 * 1000; // time allowed to start speaking
-const VOICE_SILENCE_TIMEOUT_MS = 5 * 1000; // pause allowed once speaking has begun
-const VOICE_MAX_DURATION_MS = 3 * 60 * 1000; // so the mic is never left on
 
 // Skeleton Component
 const SkeletonCard = () => (
@@ -47,7 +43,6 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
   const [showPrompt, setShowPrompt] = useState(true);
   const [replyType, setReplyType] = useState("brief"); // "brief" | "comprehensive"
   const [voiceMode, setVoiceMode] = useState(false); // spoken instruction replaces brief/comprehensive
-  const [isListening, setIsListening] = useState(false);
 
   const [project, setProject] = useState(() => {
     try {
@@ -63,15 +58,7 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
   });
 
   const abortControllerRef = useRef(null);
-  const recognitionRef = useRef(null);
-  const voiceBasePromptRef = useRef("");
-  const voiceTranscriptRef = useRef("");
-  const voiceCommittedRef = useRef(""); // heard before the browser last restarted listening
-  const voiceActiveRef = useRef(false); // false once the user or a timer ends listening
-  const voiceSilenceTimerRef = useRef(null);
-  const voiceMaxTimerRef = useRef(null);
-  const voiceErrorRef = useRef(false);
-  const cancelVoiceSessionRef = useRef(false);
+  const voiceBasePromptRef = useRef(""); // what was typed before the user started speaking
   const generateRepliesRef = useRef(null);
   const promptInputRef = useRef(null);
 
@@ -145,160 +132,29 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
     return () => abortControllerRef.current?.abort();
   }, [threadId, project?._id, companyName]);
 
-  useEffect(() => {
-    return () => {
-      cancelVoiceSessionRef.current = true;
-      clearTimeout(voiceSilenceTimerRef.current);
-      clearTimeout(voiceMaxTimerRef.current);
-      recognitionRef.current?.abort();
-    };
-  }, []);
-
-  const clearVoiceTimers = () => {
-    clearTimeout(voiceSilenceTimerRef.current);
-    clearTimeout(voiceMaxTimerRef.current);
-  };
-
-  // Ends listening; onend then generates from whatever was heard
-  const stopVoiceInput = () => {
-    voiceActiveRef.current = false;
-    clearVoiceTimers();
-    recognitionRef.current?.stop();
-  };
-
-  const armSilenceTimer = (ms) => {
-    clearTimeout(voiceSilenceTimerRef.current);
-    voiceSilenceTimerRef.current = setTimeout(() => {
-      if (!voiceTranscriptRef.current.trim()) {
-        toast.error("No speech was detected. Please try again.");
-      }
-      stopVoiceInput();
-    }, ms);
-  };
-
-  const handleVoiceInput = () => {
-    if (isListening) {
-      stopVoiceInput();
-      return;
-    }
-
-    const SpeechRecognition =
-      window.SpeechRecognition || window.webkitSpeechRecognition;
-
-    if (!SpeechRecognition) {
-      toast.error("Speech recognition is not supported in this browser.");
-      return;
-    }
-
-    const recognition = new SpeechRecognition();
-    recognition.lang = navigator.language || "en-US";
-    // Android Chrome repeats earlier words in continuous mode, so there each
-    // pause ends the session and onend below starts the next one.
-    recognition.continuous = !/Android/i.test(navigator.userAgent);
-    recognition.interimResults = true;
-
-    voiceBasePromptRef.current = customInstructions.trim();
-    voiceTranscriptRef.current = "";
-    voiceCommittedRef.current = "";
-    voiceErrorRef.current = false;
-    cancelVoiceSessionRef.current = false;
-    voiceActiveRef.current = true;
-
-    // Timers start once the mic is live, so the time spent on the browser's
-    // permission prompt doesn't count. onstart fires again on every restart.
-    let timersStarted = false;
-    recognition.onstart = () => {
-      if (timersStarted) return;
-      timersStarted = true;
-      armSilenceTimer(VOICE_START_TIMEOUT_MS);
-      voiceMaxTimerRef.current = setTimeout(
-        stopVoiceInput,
-        VOICE_MAX_DURATION_MS
-      );
-    };
-
-    recognition.onresult = (event) => {
-      const heard = Array.from(event.results)
-        .map((result) => result[0].transcript.trim())
-        .filter(Boolean)
-        .join(" ");
-      const transcript = [voiceCommittedRef.current, heard]
-        .filter(Boolean)
-        .join(" ");
-
-      voiceTranscriptRef.current = transcript;
-      setCustomInstructions(
-        [voiceBasePromptRef.current, transcript].filter(Boolean).join(" ")
-      );
-      if (voiceActiveRef.current) armSilenceTimer(VOICE_SILENCE_TIMEOUT_MS);
-    };
-
-    recognition.onerror = (event) => {
-      if (cancelVoiceSessionRef.current) return;
-      // Silence is timed by armSilenceTimer. The browser gives up sooner, and
-      // onend then restarts it.
-      if (event.error === "no-speech") return;
-
-      voiceErrorRef.current = true;
-      voiceActiveRef.current = false;
-      clearVoiceTimers();
-      const messages = {
-        "audio-capture": "No microphone was found.",
-        "not-allowed": "Please allow microphone access to use voice input.",
-        "service-not-allowed": "Speech recognition is not available.",
-        network: "Speech recognition failed because of a network error.",
-      };
-      toast.error(
-        messages[event.error] || "Voice input failed. Please try again."
-      );
-    };
-
-    recognition.onend = () => {
-      if (cancelVoiceSessionRef.current) {
-        recognitionRef.current = null;
-        return;
-      }
-
-      if (voiceActiveRef.current) {
-        // The browser stopped at a pause; keep what was heard and carry on
-        voiceCommittedRef.current = voiceTranscriptRef.current;
-        try {
-          recognition.start();
-          return;
-        } catch (error) {
-          console.error("Failed to resume speech recognition", error);
-        }
-      }
-
-      voiceActiveRef.current = false;
-      clearVoiceTimers();
-      recognitionRef.current = null;
-      setIsListening(false);
-      const transcript = voiceTranscriptRef.current.trim();
-      if (!transcript || voiceErrorRef.current) return;
-
-      const instructions = [
-        voiceBasePromptRef.current,
-        transcript,
-      ]
+  // Voice input: the recording is transcribed on the server by OpenAI. When the
+  // text comes back it is added to the instructions and the reply is generated
+  // from it right away.
+  const dictation = useVoiceDictation({
+    onTranscript: (transcript) => {
+      const instructions = [voiceBasePromptRef.current, transcript]
         .filter(Boolean)
         .join(" ");
       setCustomInstructions(instructions);
       generateRepliesRef.current?.({ instructions, voice: true });
-    };
+    },
+    onError: (message) => toast.error(message, { id: "voice-input" }),
+  });
+  const cancelDictation = dictation.cancel;
+  const isListening = dictation.status !== DICTATION.IDLE;
 
-    recognitionRef.current = recognition;
-    setIsListening(true);
+  // A recording belongs to the email it was started on: drop it when the user
+  // moves to another thread, so it can never be used for the wrong email
+  useEffect(() => cancelDictation, [threadId, companyName, cancelDictation]);
 
-    try {
-      recognition.start();
-    } catch (error) {
-      voiceActiveRef.current = false;
-      recognitionRef.current = null;
-      setIsListening(false);
-      console.error("Failed to start speech recognition", error);
-      toast.error("Could not start voice input. Please try again.");
-    }
+  const handleVoiceInput = () => {
+    voiceBasePromptRef.current = customInstructions.trim();
+    dictation.start();
   };
 
   const copyToClipboard = (e, text) => {
@@ -453,7 +309,9 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
                   }
                 }}
                 placeholder="Press ENTER to regenerate..."
-                className="w-full resize-none rounded-lg border border-slate-200 bg-white pl-3 pr-9 py-2.5 text-sm text-slate-700 placeholder:text-slate-400 shadow-sm transition-shadow focus:border-orange-400 focus:ring-2 focus:ring-orange-400/30 outline-none disabled:bg-slate-50 disabled:text-slate-500"
+                className={`w-full resize-none rounded-lg border border-slate-200 bg-white pl-3 pr-9 py-2.5 text-sm text-slate-700 placeholder:text-slate-400 shadow-sm transition-shadow focus:border-orange-400 focus:ring-2 focus:ring-orange-400/30 outline-none disabled:bg-slate-50 disabled:text-slate-500 ${
+                  isListening ? "invisible" : ""
+                }`}
                 rows={3}
               />
               {customInstructions && !isListening && (
@@ -467,46 +325,60 @@ export default function AIReplySelector({ threadId, onSelect, companyName }) {
                   <HiXMark className="h-4 w-4" />
                 </button>
               )}
+              {isListening && (
+                // While voice input is in use the recording bar sits over the text
+                // box, which stays in place so nothing below it moves
+                <div className="absolute inset-x-0 top-0">
+                  <VoiceRecorderBar
+                    status={dictation.status}
+                    error={dictation.error}
+                    elapsedSeconds={dictation.elapsedSeconds}
+                    levelsRef={dictation.levelsRef}
+                    onConfirm={dictation.stop}
+                    onCancel={dictation.cancel}
+                    onRetry={dictation.retry}
+                  />
+                </div>
+              )}
             </div>
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={handleVoiceInput}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                  isListening
-                    ? "border-red-200 bg-red-50 text-red-600"
-                    : voiceMode
-                    ? "border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:border-slate-300"
-                }`}
-                title={
-                  isListening
-                    ? "Stop voice input"
-                    : "Say what the email should say. Replaces Brief / Comprehensive"
-                }
-              >
-                {isListening ? (
-                  <HiXMark className="h-4 w-4" />
-                ) : (
-                  <HiOutlineMicrophone className="h-4 w-4" />
-                )}
-                {isListening ? "Stop listening" : "Speak"}
-              </button>
+            <div className="mt-2 flex min-h-[30px] items-center justify-between gap-2">
               {isListening ? (
-                <span
-                  className="flex items-center gap-1.5 text-xs text-red-500"
-                  role="status"
-                >
-                  <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-red-500" />
-                  </span>
-                  Listening...
+                <span className="flex items-center gap-1.5 text-xs text-slate-500">
+                  {dictation.status === DICTATION.RECORDING && (
+                    <>
+                      <span className="relative flex h-2 w-2">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />
+                        <span className="relative inline-flex h-2 w-2 rounded-full bg-red-500" />
+                      </span>
+                      Listening... press the tick when you are done
+                    </>
+                  )}
+                  {dictation.status === DICTATION.TRANSCRIBING &&
+                    "Turning your voice into text..."}
+                  {dictation.status === DICTATION.REQUESTING &&
+                    "Allow microphone access to start"}
+                  {dictation.status === DICTATION.FAILED &&
+                    "Your recording is kept, so you can try again"}
                 </span>
               ) : (
-                <span className="text-[11px] text-slate-400">
-                  Shift + Enter for new line
-                </span>
+                <>
+                  <button
+                    type="button"
+                    onClick={handleVoiceInput}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                      voiceMode
+                        ? "border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100"
+                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:border-slate-300"
+                    }`}
+                    title="Say what the email should say. Replaces Brief / Comprehensive"
+                  >
+                    <HiOutlineMicrophone className="h-4 w-4" />
+                    Speak
+                  </button>
+                  <span className="text-[11px] text-slate-400">
+                    Shift + Enter for new line
+                  </span>
+                </>
               )}
             </div>
           </div>
